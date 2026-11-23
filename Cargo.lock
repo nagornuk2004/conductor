@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "FypPrototype"
+version = "0.1.0"
+dependencies = [
+ "relm4",
+ "relm4-components",
+ "relm4-icons",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -191,15 +200,6 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "fyp-prototype"
-version = "0.1.0"
-dependencies = [
- "relm4",
- "relm4-components",
- "relm4-icons",
 ]
 
 [[package]]
