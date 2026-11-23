@@ -1,0 +1,10 @@
+- name: One line edit playbook
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Ensure clear alias exists in ~/.bashrc
+      ansible.builtin.lineinfile:
+        path: ~/.bashrc
+        line: 'alias c="clear"'
+        create: true
