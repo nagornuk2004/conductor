@@ -1,0 +1,86 @@
+use gio::File;
+
+use gtk::{gio, prelude::*};
+use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent, adw, gtk};
+
+pub enum Playbook {
+    Empty,
+    #[allow(dead_code)]
+    // `file` currently unused; will be once the playbook view starts handling file saving
+    Loaded {
+        file: File,
+        text: String,
+    },
+}
+
+pub struct PlaybookModel {
+    playbook: Playbook,
+}
+
+#[derive(Debug)]
+pub enum PlaybookInput {
+    Load(File),
+}
+
+#[relm4::component(pub)]
+impl SimpleComponent for PlaybookModel {
+    type Input = PlaybookInput;
+    type Output = ();
+    type Init = Playbook;
+
+    view! {
+        adw::Clamp {
+            set_maximum_size: 700,
+            set_margin_all: 10,
+            gtk::Box {
+                set_orientation: gtk::Orientation::Vertical,
+                set_spacing: 10,
+                gtk::Label {
+                    set_label: "Playbook Content",
+                    set_halign: gtk::Align::Start,
+                    add_css_class: "heading",
+                    set_margin_start: 10,
+                },
+                gtk::ScrolledWindow {
+                    set_size_request: (600, 450),
+                    add_css_class: "card",
+                    gtk::TextView {
+                        set_align: gtk::Align::Fill,
+                        set_editable: false,
+                        set_cursor_visible: false,
+                        set_monospace: true,
+                        set_margin_all: 8,
+                        #[wrap(Some)]
+                        set_buffer = &gtk::TextBuffer {
+                            #[watch]
+                            set_text: match &model.playbook {
+                                Playbook::Empty => { "" },
+                                Playbook::Loaded{text, ..} => { &text },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    }
+
+    fn init(
+        init: Self::Init,
+        root: Self::Root,
+        _sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        let model = PlaybookModel { playbook: init };
+        let widgets = view_output!();
+        ComponentParts { model, widgets }
+    }
+
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+        match message {
+            PlaybookInput::Load(file) => {
+                let (bytes, _) = file.load_contents(gio::Cancellable::NONE).unwrap();
+                let text = String::from_utf8_lossy(&bytes).into();
+                self.playbook = Playbook::Loaded { file, text }
+            }
+        }
+    }
+}

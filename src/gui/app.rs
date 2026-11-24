@@ -5,10 +5,20 @@ use relm4::{
     adw, gtk,
 };
 
-use crate::gui::components::welcome::{WelcomeModel, WelcomeOutput};
+use crate::gui::components::{
+    playbook::{Playbook, PlaybookInput, PlaybookModel},
+    welcome::{WelcomeModel, WelcomeOutput},
+};
+
+pub enum View {
+    Welcome,
+    Playbook,
+}
 
 pub struct AppModel {
     welcome: Controller<WelcomeModel>,
+    playbook: Controller<PlaybookModel>,
+    view: View,
 }
 
 #[derive(Debug)]
@@ -29,7 +39,16 @@ impl SimpleComponent for AppModel {
             set_size_request: (600, 400),
             adw::ToolbarView {
                 add_top_bar = &adw::HeaderBar,
-                set_content: Some(model.welcome.widget()),
+                #[watch]
+                set_content: match model.view {
+                    // match statement requires the same return type in all arms
+                    View::Welcome => {
+                        Some(model.welcome.widget().upcast_ref::<gtk::Widget>())
+                    },
+                    View::Playbook => {
+                        Some(model.playbook.widget().upcast_ref::<gtk::Widget>())
+                    }
+                }
             },
         },
     }
@@ -42,23 +61,25 @@ impl SimpleComponent for AppModel {
         let welcome = WelcomeModel::builder().launch(root.clone()).forward(
             &sender.input_sender().clone(),
             |msg| match msg {
-                WelcomeOutput::LoadManifest(file_path) => AppInput::LoadManifest(file_path),
+                WelcomeOutput::LoadManifest(file) => AppInput::LoadManifest(file),
             },
         );
-        let model = AppModel { welcome };
+        let playbook = PlaybookModel::builder().launch(Playbook::Empty).detach();
+        let view = View::Welcome;
+        let model = AppModel {
+            welcome,
+            playbook,
+            view,
+        };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
         match message {
-            AppInput::LoadManifest(file_path) => {
-                println!(
-                    "{}",
-                    String::from_utf8_lossy(
-                        &file_path.load_contents(gio::Cancellable::NONE).unwrap().0
-                    )
-                );
+            AppInput::LoadManifest(file) => {
+                self.playbook.emit(PlaybookInput::Load(file));
+                self.view = View::Playbook;
             }
         }
     }
