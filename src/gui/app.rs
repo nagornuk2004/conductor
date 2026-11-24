@@ -17,13 +17,20 @@ impl SimpleComponent for AppModel {
             set_title: Some("Prototype App"),
             set_default_size: (1000, 800),
             set_size_request: (600, 400),
-            gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                adw::HeaderBar,
-                gtk::Label {
-                    set_label: "Hello World",
-                    set_vexpand: true
-                }
+            adw::ToolbarView {
+                add_top_bar = &adw::HeaderBar,
+                #[wrap(Some)]
+                set_content = &adw::StatusPage {
+                    set_valign: gtk::Align::Center,
+                    set_vexpand: true,
+                    set_title: "Load and apply a playbook",
+                    set_description: Some("Browse with the file picker to select the playbook"),
+                    gtk::Button {
+                        set_label: "Open Files...",
+                        set_halign: gtk::Align::Center,
+                        set_css_classes: &["suggested-action", "pill"],
+                    },
+                },
             }
         }
     }
