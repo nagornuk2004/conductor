@@ -2,7 +2,7 @@ use gio::File;
 
 use gtk::{gio, prelude::*};
 use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent, adw, gtk};
-use vte4;
+use vte4::{self, TerminalExt, gtk::gdk::RGBA};
 
 pub enum Playbook {
     Empty,
@@ -79,8 +79,19 @@ impl SimpleComponent for PlaybookModel {
                 },
             },
             #[wrap(Some)]
-            set_end_child = &gtk::ScrolledWindow {
-                vte4::Terminal,
+            set_end_child = &adw::ToolbarView {
+                add_css_class: "flat",
+                add_top_bar = &adw::HeaderBar {
+                    set_show_title: false,
+                    set_show_end_title_buttons: false,
+                },
+                #[wrap(Some)]
+                set_content = &gtk::ScrolledWindow {
+                    vte4::Terminal {
+                        set_color_background: &RGBA::new(0.0, 0.0, 0.0, 0.0),
+                        feed: b"\x1b[?25l",
+                    },
+                },
             },
         },
     }
