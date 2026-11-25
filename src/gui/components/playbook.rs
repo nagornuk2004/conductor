@@ -16,11 +16,14 @@ pub enum Playbook {
 
 pub struct PlaybookModel {
     playbook: Playbook,
+    show_console: bool,
+    console_position: i32,
 }
 
 #[derive(Debug)]
 pub enum PlaybookInput {
     Load(File),
+    ToggleConsole,
 }
 
 #[relm4::component(pub)]
@@ -32,8 +35,13 @@ impl SimpleComponent for PlaybookModel {
     view! {
         gtk::Paned {
             set_orientation: gtk::Orientation::Vertical,
-            set_position: 500,
+            #[watch]
+            set_position: match model.show_console {
+                true => model.console_position,
+                false => i32::MAX,
+            },
             set_resize_end_child: false,
+            set_shrink_end_child: false,
             #[wrap(Some)]
             set_start_child = &gtk::ScrolledWindow {
                 adw::Clamp {
@@ -81,12 +89,32 @@ impl SimpleComponent for PlaybookModel {
             #[wrap(Some)]
             set_end_child = &adw::ToolbarView {
                 add_css_class: "flat",
+                set_height_request: 30,
                 add_top_bar = &adw::HeaderBar {
                     set_show_title: false,
                     set_show_end_title_buttons: false,
+                    pack_start = &gtk::Button {
+                        set_label: "Console",
+                        #[watch]
+                        add_css_class: match model.show_console {
+                            true => {"raised"},
+                            false => {"flat"},
+                        },
+                        #[watch]
+                        remove_css_class: match model.show_console {
+                            true => {"flat"},
+                            false => {"raised"},
+                        },
+                        connect_clicked[sender] => move |_| {
+                            sender.input(PlaybookInput::ToggleConsole);
+                        },
+                    },
                 },
                 #[wrap(Some)]
                 set_content = &gtk::ScrolledWindow {
+                    #[watch]
+                    set_visible: model.show_console,
+                    set_height_request: 300,
                     vte4::Terminal {
                         set_color_background: &RGBA::new(0.0, 0.0, 0.0, 0.0),
                         feed: b"\x1b[?25l",
@@ -99,19 +127,27 @@ impl SimpleComponent for PlaybookModel {
     fn init(
         init: Self::Init,
         root: Self::Root,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = PlaybookModel { playbook: init };
+        let model = PlaybookModel {
+            playbook: init,
+            show_console: false,
+            console_position: 500, // Currently never changes
+        };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
+    // Change to update_with_view later
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
         match message {
             PlaybookInput::Load(file) => {
                 let (bytes, _) = file.load_contents(gio::Cancellable::NONE).unwrap();
                 let text = String::from_utf8_lossy(&bytes).into();
-                self.playbook = Playbook::Loaded { file, text }
+                self.playbook = Playbook::Loaded { file, text };
+            }
+            PlaybookInput::ToggleConsole => {
+                self.show_console = !self.show_console;
             }
         }
     }
