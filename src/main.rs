@@ -1,5 +1,5 @@
-mod gui;
 mod engine;
+mod gui;
 
 use relm4::RelmApp;
 

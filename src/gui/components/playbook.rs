@@ -1,5 +1,4 @@
 use gio::File;
-
 use gtk::{gio, prelude::*};
 use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent, adw, gtk};
 use vte4::{self, TerminalExt, gtk::gdk::RGBA};
