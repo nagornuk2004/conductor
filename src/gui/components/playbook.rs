@@ -1,16 +1,14 @@
 use gio::File;
 use gtk::{gio, prelude::*};
-use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent, adw, gtk};
-use vte4::{self, TerminalExt, gtk::gdk::RGBA};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, adw, gtk};
+use vte4::{
+    self, TerminalExt, TerminalExtManual,
+    gtk::{gdk::RGBA, glib::SpawnFlags},
+};
 
 pub enum Playbook {
     Empty,
-    #[allow(dead_code)]
-    // `file` currently unused; will be once the playbook view starts handling file saving
-    Loaded {
-        file: File,
-        text: String,
-    },
+    Loaded { file: File, text: String },
 }
 
 pub struct PlaybookModel {
@@ -23,13 +21,15 @@ pub struct PlaybookModel {
 pub enum PlaybookInput {
     Load(File),
     ToggleConsole,
+    Run,
 }
 
 #[relm4::component(pub)]
-impl SimpleComponent for PlaybookModel {
+impl Component for PlaybookModel {
     type Input = PlaybookInput;
     type Output = ();
     type Init = Playbook;
+    type CommandOutput = ();
 
     view! {
         gtk::Paned {
@@ -80,6 +80,9 @@ impl SimpleComponent for PlaybookModel {
                             gtk::Button {
                                 set_label: "Run",
                                 add_css_class: "suggested-action",
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(PlaybookInput::Run);
+                                },
                             },
                         },
                     },
@@ -114,6 +117,7 @@ impl SimpleComponent for PlaybookModel {
                     #[watch]
                     set_visible: model.show_console,
                     set_height_request: 300,
+                    #[name(console)]
                     vte4::Terminal {
                         set_color_background: &RGBA::new(0.0, 0.0, 0.0, 0.0),
                         feed: b"\x1b[?25l",
@@ -137,8 +141,14 @@ impl SimpleComponent for PlaybookModel {
         ComponentParts { model, widgets }
     }
 
-    // Change to update_with_view later
-    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+    // TODO: Update to manage console state gracefully
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::Input,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
         match message {
             PlaybookInput::Load(file) => {
                 let (bytes, _) = file.load_contents(gio::Cancellable::NONE).unwrap();
@@ -148,6 +158,31 @@ impl SimpleComponent for PlaybookModel {
             PlaybookInput::ToggleConsole => {
                 self.show_console = !self.show_console;
             }
+            PlaybookInput::Run => {
+                let file_path = match &self.playbook {
+                    Playbook::Empty => "".to_string(),
+                    Playbook::Loaded { file, .. } => {
+                        file.path().unwrap().to_string_lossy().to_string()
+                    }
+                };
+                if !self.show_console {
+                    sender.input(PlaybookInput::ToggleConsole);
+                }
+                widgets.console.reset(true, true);
+                widgets.console.feed(b"\x1b[?25l");
+                widgets.console.spawn_async(
+                    vte4::PtyFlags::DEFAULT,
+                    Some(&std::env::var("HOME").unwrap()),
+                    &["ansible-playbook", &file_path],
+                    &[],
+                    SpawnFlags::DEFAULT,
+                    || {},
+                    600,
+                    gio::Cancellable::NONE,
+                    |_| {},
+                );
+            }
         }
+        self.update_view(widgets, sender);
     }
 }
