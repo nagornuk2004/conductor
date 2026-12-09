@@ -32,6 +32,7 @@ impl Component for PlaybookModel {
     type CommandOutput = ();
 
     view! {
+        #[name(paned)]
         gtk::Paned {
             set_orientation: gtk::Orientation::Vertical,
             #[watch]
@@ -135,13 +136,12 @@ impl Component for PlaybookModel {
         let model = PlaybookModel {
             playbook: init,
             show_console: false,
-            console_position: 500, // Currently never changes
+            console_position: 500,
         };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
-    // TODO: Update to manage console state gracefully
     fn update_with_view(
         &mut self,
         widgets: &mut Self::Widgets,
@@ -156,6 +156,9 @@ impl Component for PlaybookModel {
                 self.playbook = Playbook::Loaded { file, text };
             }
             PlaybookInput::ToggleConsole => {
+                if self.show_console {
+                    self.console_position = widgets.paned.position();
+                }
                 self.show_console = !self.show_console;
             }
             PlaybookInput::Run => {
