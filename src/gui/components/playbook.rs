@@ -6,6 +6,8 @@ use vte4::{
     gtk::{gdk::RGBA, glib::SpawnFlags},
 };
 
+const SNAP_HEIGHT: i32 = 50;
+
 pub enum Playbook {
     Empty,
     Loaded { file: File, text: String },
@@ -21,6 +23,7 @@ pub struct PlaybookModel {
 pub enum PlaybookInput {
     Load(File),
     ToggleConsole,
+    SetConsoleVisibility(bool),
     Run,
 }
 
@@ -35,13 +38,9 @@ impl Component for PlaybookModel {
         #[name(paned)]
         gtk::Paned {
             set_orientation: gtk::Orientation::Vertical,
-            #[watch]
-            set_position: match model.show_console {
-                true => model.console_position,
-                false => i32::MAX,
-            },
+            // Any value works here that is bigger than 0
+            set_position: root.size(gtk::Orientation::Vertical) - 1,
             set_resize_end_child: false,
-            set_shrink_end_child: false,
             #[wrap(Some)]
             set_start_child = &gtk::ScrolledWindow {
                 adw::Clamp {
@@ -89,10 +88,27 @@ impl Component for PlaybookModel {
                     },
                 },
             },
+            // Handle the signal synchronously here instead of in update_with_view() to prevent the
+            // console from flickering while the drag position is within the "snap" range
+            connect_position_notify[sender, console_bar] => move |paned| {
+                let paned_height = paned.height();
+                let bar_height = console_bar.height();
+                // Prevent toolbar from being hidden on paned initialisation
+                if paned_height <= 0 || bar_height <= 0 {
+                    return;
+                }
+                let paned_position = paned.position();
+                let collapse = (paned_position + bar_height) > (paned_height - SNAP_HEIGHT);
+                if collapse {
+                    paned.set_position(paned.max_position() - bar_height);
+                }
+                sender.input(PlaybookInput::SetConsoleVisibility(!collapse));
+            },
             #[wrap(Some)]
             set_end_child = &adw::ToolbarView {
                 add_css_class: "flat",
                 set_height_request: 30,
+                #[name(console_bar)]
                 add_top_bar = &adw::HeaderBar {
                     set_show_title: false,
                     set_show_end_title_buttons: false,
@@ -147,7 +163,7 @@ impl Component for PlaybookModel {
         widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match message {
             PlaybookInput::Load(file) => {
@@ -155,11 +171,20 @@ impl Component for PlaybookModel {
                 let text = String::from_utf8_lossy(&bytes).into();
                 self.playbook = Playbook::Loaded { file, text };
             }
+            // Do not update show_console in the model from here;
+            // the signal closure in view! does that
             PlaybookInput::ToggleConsole => {
-                if self.show_console {
+                if !self.show_console {
+                    widgets.paned.set_position(self.console_position);
+                } else {
                     self.console_position = widgets.paned.position();
+                    widgets
+                        .paned
+                        .set_position(root.size(gtk::Orientation::Vertical) - 1);
                 }
-                self.show_console = !self.show_console;
+            }
+            PlaybookInput::SetConsoleVisibility(is_visible) => {
+                self.show_console = is_visible;
             }
             PlaybookInput::Run => {
                 let file_path = match &self.playbook {
