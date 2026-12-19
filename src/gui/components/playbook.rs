@@ -21,6 +21,7 @@ pub struct PlaybookModel {
 
 #[derive(Debug)]
 pub enum PlaybookInput {
+    Create,
     Load(File),
     ToggleConsole,
     SetConsoleVisibility(bool),
@@ -166,6 +167,9 @@ impl Component for PlaybookModel {
         root: &Self::Root,
     ) {
         match message {
+            PlaybookInput::Create => {
+                self.playbook = Playbook::Empty;
+            }
             PlaybookInput::Load(file) => {
                 let (bytes, _) = file.load_contents(gio::Cancellable::NONE).unwrap();
                 let text = String::from_utf8_lossy(&bytes).into();

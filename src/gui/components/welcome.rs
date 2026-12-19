@@ -1,6 +1,6 @@
 use gio::File;
 use gtk::{gio, prelude::*};
-use relm4::{ComponentParts, ComponentSender, SimpleComponent, adw, gtk};
+use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent, adw, gtk};
 
 pub struct WelcomeModel {
     window: adw::ApplicationWindow,
@@ -9,11 +9,13 @@ pub struct WelcomeModel {
 #[derive(Debug)]
 pub enum WelcomeInput {
     OpenPicker,
+    CreateNew,
 }
 
 #[derive(Debug)]
 pub enum WelcomeOutput {
     LoadManifest(File),
+    CreateNew,
 }
 
 #[relm4::component(pub)]
@@ -27,12 +29,21 @@ impl SimpleComponent for WelcomeModel {
         adw::StatusPage {
             set_title: "Load and apply a playbook",
             set_description: Some("Browse with the file picker to select the playbook"),
-            gtk::Button {
-                set_label: "Open Files...",
+            gtk::Box {
                 set_halign: gtk::Align::Center,
-                set_css_classes: &["suggested-action", "pill"],
-                connect_clicked[sender] => move |_| {sender.input(WelcomeInput::OpenPicker)},
-            },
+                gtk::Button {
+                    set_margin_horizontal: 10,
+                    set_label: "Create New...",
+                    set_css_classes: &["suggested-action", "pill"],
+                    connect_clicked[sender] => move |_| {sender.input(WelcomeInput::CreateNew)},
+                },
+                gtk::Button {
+                    set_margin_horizontal: 10,
+                    set_label: "Open Files...",
+                    set_css_classes: &["pill"],
+                    connect_clicked[sender] => move |_| {sender.input(WelcomeInput::OpenPicker)},
+                },
+            }
         },
     }
 
@@ -60,6 +71,7 @@ impl SimpleComponent for WelcomeModel {
                     },
                 );
             }
+            WelcomeInput::CreateNew => sender.output(WelcomeOutput::CreateNew).unwrap(),
         }
     }
 }

@@ -24,6 +24,7 @@ pub struct AppModel {
 #[derive(Debug)]
 pub enum AppInput {
     LoadManifest(File),
+    CreateNew,
 }
 
 #[relm4::component(pub)]
@@ -62,6 +63,7 @@ impl SimpleComponent for AppModel {
             &sender.input_sender().clone(),
             |msg| match msg {
                 WelcomeOutput::LoadManifest(file) => AppInput::LoadManifest(file),
+                WelcomeOutput::CreateNew => AppInput::CreateNew,
             },
         );
         let playbook = PlaybookModel::builder().launch(Playbook::Empty).detach();
@@ -79,6 +81,10 @@ impl SimpleComponent for AppModel {
         match message {
             AppInput::LoadManifest(file) => {
                 self.playbook.emit(PlaybookInput::Load(file));
+                self.view = View::Playbook;
+            }
+            AppInput::CreateNew => {
+                self.playbook.emit(PlaybookInput::Create);
                 self.view = View::Playbook;
             }
         }
