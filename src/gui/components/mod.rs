@@ -1,2 +1,2 @@
-pub mod playbook;
+pub mod workspace;
 pub mod welcome;

@@ -6,18 +6,18 @@ use relm4::{
 };
 
 use crate::gui::components::{
-    playbook::{Playbook, PlaybookInput, PlaybookModel},
+    workspace::{Playbook, WorkspaceInput, WorkspaceModel},
     welcome::{WelcomeModel, WelcomeOutput},
 };
 
 pub enum View {
     Welcome,
-    Playbook,
+    Workspace,
 }
 
 pub struct AppModel {
     welcome: Controller<WelcomeModel>,
-    playbook: Controller<PlaybookModel>,
+    workspace: Controller<WorkspaceModel>,
     view: View,
 }
 
@@ -46,8 +46,8 @@ impl SimpleComponent for AppModel {
                     View::Welcome => {
                         Some(model.welcome.widget().upcast_ref::<gtk::Widget>())
                     },
-                    View::Playbook => {
-                        Some(model.playbook.widget().upcast_ref::<gtk::Widget>())
+                    View::Workspace => {
+                        Some(model.workspace.widget().upcast_ref::<gtk::Widget>())
                     }
                 }
             },
@@ -66,11 +66,11 @@ impl SimpleComponent for AppModel {
                 WelcomeOutput::CreateNew => AppInput::CreateNew,
             },
         );
-        let playbook = PlaybookModel::builder().launch(Playbook::Empty).detach();
+        let workspace = WorkspaceModel::builder().launch(Playbook::Empty).detach();
         let view = View::Welcome;
         let model = AppModel {
             welcome,
-            playbook,
+            workspace,
             view,
         };
         let widgets = view_output!();
@@ -80,12 +80,12 @@ impl SimpleComponent for AppModel {
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
         match message {
             AppInput::LoadManifest(file) => {
-                self.playbook.emit(PlaybookInput::Load(file));
-                self.view = View::Playbook;
+                self.workspace.emit(WorkspaceInput::Load(file));
+                self.view = View::Workspace;
             }
             AppInput::CreateNew => {
-                self.playbook.emit(PlaybookInput::Create);
-                self.view = View::Playbook;
+                self.workspace.emit(WorkspaceInput::Create);
+                self.view = View::Workspace;
             }
         }
     }

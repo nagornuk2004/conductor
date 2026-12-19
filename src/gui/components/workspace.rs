@@ -13,14 +13,14 @@ pub enum Playbook {
     Loaded { file: File, text: String },
 }
 
-pub struct PlaybookModel {
+pub struct WorkspaceModel {
     playbook: Playbook,
     show_console: bool,
     console_position: i32,
 }
 
 #[derive(Debug)]
-pub enum PlaybookInput {
+pub enum WorkspaceInput {
     Create,
     Load(File),
     ToggleConsole,
@@ -29,8 +29,8 @@ pub enum PlaybookInput {
 }
 
 #[relm4::component(pub)]
-impl Component for PlaybookModel {
-    type Input = PlaybookInput;
+impl Component for WorkspaceModel {
+    type Input = WorkspaceInput;
     type Output = ();
     type Init = Playbook;
     type CommandOutput = ();
@@ -82,7 +82,7 @@ impl Component for PlaybookModel {
                                 set_label: "Run",
                                 add_css_class: "suggested-action",
                                 connect_clicked[sender] => move |_| {
-                                    sender.input(PlaybookInput::Run);
+                                    sender.input(WorkspaceInput::Run);
                                 },
                             },
                         },
@@ -103,7 +103,7 @@ impl Component for PlaybookModel {
                 if collapse {
                     paned.set_position(paned.max_position() - bar_height);
                 }
-                sender.input(PlaybookInput::SetConsoleVisibility(!collapse));
+                sender.input(WorkspaceInput::SetConsoleVisibility(!collapse));
             },
             #[wrap(Some)]
             set_end_child = &adw::ToolbarView {
@@ -126,7 +126,7 @@ impl Component for PlaybookModel {
                             false => {"raised"},
                         },
                         connect_clicked[sender] => move |_| {
-                            sender.input(PlaybookInput::ToggleConsole);
+                            sender.input(WorkspaceInput::ToggleConsole);
                         },
                     },
                 },
@@ -150,7 +150,7 @@ impl Component for PlaybookModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = PlaybookModel {
+        let model = WorkspaceModel {
             playbook: init,
             show_console: false,
             console_position: 500,
@@ -167,17 +167,17 @@ impl Component for PlaybookModel {
         root: &Self::Root,
     ) {
         match message {
-            PlaybookInput::Create => {
+            WorkspaceInput::Create => {
                 self.playbook = Playbook::Empty;
             }
-            PlaybookInput::Load(file) => {
+            WorkspaceInput::Load(file) => {
                 let (bytes, _) = file.load_contents(gio::Cancellable::NONE).unwrap();
                 let text = String::from_utf8_lossy(&bytes).into();
                 self.playbook = Playbook::Loaded { file, text };
             }
             // Do not update show_console in the model from here;
             // the signal closure in view! does that
-            PlaybookInput::ToggleConsole => {
+            WorkspaceInput::ToggleConsole => {
                 if !self.show_console {
                     widgets.paned.set_position(self.console_position);
                 } else {
@@ -187,10 +187,10 @@ impl Component for PlaybookModel {
                         .set_position(root.size(gtk::Orientation::Vertical) - 1);
                 }
             }
-            PlaybookInput::SetConsoleVisibility(is_visible) => {
+            WorkspaceInput::SetConsoleVisibility(is_visible) => {
                 self.show_console = is_visible;
             }
-            PlaybookInput::Run => {
+            WorkspaceInput::Run => {
                 let file_path = match &self.playbook {
                     Playbook::Empty => "".to_string(),
                     Playbook::Loaded { file, .. } => {
@@ -198,7 +198,7 @@ impl Component for PlaybookModel {
                     }
                 };
                 if !self.show_console {
-                    sender.input(PlaybookInput::ToggleConsole);
+                    sender.input(WorkspaceInput::ToggleConsole);
                 }
                 widgets.console.reset(true, true);
                 widgets.console.feed(b"\x1b[?25l");
