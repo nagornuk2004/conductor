@@ -6,5 +6,5 @@
     - name: Ensure clear alias exists in ~/.bashrc
       ansible.builtin.lineinfile:
         path: ~/.bashrc
-        line: 'alias c="clear"'
+        line: alias c="clear"
         create: true
