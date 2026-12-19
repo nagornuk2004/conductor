@@ -1,4 +1,5 @@
 use crate::engine::play::{Play, Task};
+use std::fs;
 use yaml_serde::{Mapping, Value};
 
 #[test]
@@ -50,4 +51,19 @@ tasks:
     create: true
 "#;
     assert_eq!(yaml_actual, yaml_expected);
+}
+
+#[test]
+fn read_one_line_edit_playbook() {
+    let manifest = fs::read_to_string("samples/one-line-edit.yaml")
+        .expect("Should have been able to read the playbook");
+    let playbook: Vec<Play> = yaml_serde::from_str(&manifest)
+        .expect("Should have been able to parse the manifest string");
+    let play = &playbook[0];
+    assert_eq!(play.name.as_deref(), Some("One line edit playbook"));
+    assert_eq!(play.hosts, "localhost");
+    assert_eq!(
+        play.tasks[0].rest["ansible.builtin.lineinfile"]["line"],
+        "alias c=\"clear\""
+    );
 }
