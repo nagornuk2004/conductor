@@ -35,7 +35,7 @@ impl SimpleComponent for AppModel {
 
     view! {
         adw::ApplicationWindow {
-            set_title: Some("Prototype App"),
+            set_title: Some("Conductor"),
             set_default_size: (1000, 800),
             set_size_request: (600, 400),
             adw::ToolbarView {
