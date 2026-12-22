@@ -1,10 +1,12 @@
 use gio::File;
 use gtk::{gio, prelude::*};
-use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, adw, gtk};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt, adw, gtk};
 use vte4::{
     self, TerminalExt, TerminalExtManual,
     gtk::{gdk::RGBA, glib::SpawnFlags},
 };
+
+use crate::gui::components::task_list::TaskListModel;
 
 const SNAP_HEIGHT: i32 = 50;
 
@@ -15,6 +17,7 @@ pub enum Playbook {
 
 pub struct WorkspaceModel {
     playbook: Playbook,
+    task_list: Controller<TaskListModel>,
     show_console: bool,
     console_position: i32,
 }
@@ -48,6 +51,8 @@ impl Component for WorkspaceModel {
                     set_maximum_size: 700,
                     set_margin_all: 10,
                     gtk::Box {
+                        #[local_ref]
+                        task_list_box -> gtk::Box,
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 10,
                         gtk::Label {
@@ -150,11 +155,14 @@ impl Component for WorkspaceModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let task_list = TaskListModel::builder().launch(()).detach();
         let model = WorkspaceModel {
             playbook: init,
+            task_list,
             show_console: false,
             console_position: 500,
         };
+        let task_list_box = model.task_list.widget();
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
