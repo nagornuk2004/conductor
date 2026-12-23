@@ -15,10 +15,12 @@ pub struct TaskModel {
     args: HashMap<String, String>,
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub enum TaskInput {
     SetName(String),
     SetType(String),
+    SetArg(String, String),
 }
 
 #[derive(Debug)]
@@ -88,9 +90,15 @@ impl FactoryComponent for TaskModel {
         let task = &FILE_TASKS[0];
         let args = task.fields;
         args.iter().for_each(|arg| {
-            widgets
-                .task_fields
-                .append(&adw::EntryRow::builder().title(arg.label).build())
+            let arg_row = &adw::EntryRow::builder().title(arg.label).build();
+            let sender = sender.clone();
+            arg_row.connect_changed(move |row| {
+                sender.input_sender().emit(TaskInput::SetArg(
+                    row.title().to_string(),
+                    row.text().to_string(),
+                ));
+            });
+            widgets.task_fields.append(arg_row);
         });
         widgets
     }
@@ -99,7 +107,7 @@ impl FactoryComponent for TaskModel {
         &mut self,
         widgets: &mut Self::Widgets,
         message: Self::Input,
-        _sender: FactorySender<Self>,
+        sender: FactorySender<Self>,
     ) {
         match message {
             TaskInput::SetName(name) => {
@@ -107,6 +115,7 @@ impl FactoryComponent for TaskModel {
             }
             TaskInput::SetType(module) => {
                 self.task_type = module;
+                self.args = HashMap::new();
                 while let Some(row) = widgets.task_fields.row_at_index(2) {
                     widgets.task_fields.remove(&row);
                 }
@@ -116,10 +125,19 @@ impl FactoryComponent for TaskModel {
                     .unwrap();
                 let args = task.fields;
                 args.iter().for_each(|arg| {
-                    widgets
-                        .task_fields
-                        .append(&adw::EntryRow::builder().title(arg.label).build())
+                    let arg_row = &adw::EntryRow::builder().title(arg.label).build();
+                    let sender = sender.clone();
+                    arg_row.connect_changed(move |row| {
+                        sender.input_sender().emit(TaskInput::SetArg(
+                            arg.key.to_string(),
+                            row.text().to_string(),
+                        ));
+                    });
+                    widgets.task_fields.append(arg_row);
                 });
+            }
+            TaskInput::SetArg(key, value) => {
+                self.args.insert(key, value);
             }
         }
     }
