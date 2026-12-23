@@ -5,14 +5,11 @@ use relm4::{
     gtk,
     prelude::{DynamicIndex, FactoryComponent},
 };
-use std::collections::HashMap;
 
-use crate::engine::catalog::FILE_TASKS;
+use crate::engine::{catalog::FILE_TASKS, play::Task};
 
 pub struct TaskModel {
-    name: String,
-    task_type: String,
-    args: HashMap<String, String>,
+    task: Task,
 }
 
 #[allow(clippy::enum_variant_names)]
@@ -20,7 +17,7 @@ pub struct TaskModel {
 pub enum TaskInput {
     SetName(String),
     SetType(String),
-    SetArg(String, String),
+    SetArgs(String, String),
 }
 
 #[derive(Debug)]
@@ -70,13 +67,10 @@ impl FactoryComponent for TaskModel {
 
     fn init_model(_init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         let name = String::from("");
-        let task_type = String::from(FILE_TASKS[0].label);
-        let args = HashMap::new();
-        Self {
-            name,
-            task_type,
-            args,
-        }
+        let module = String::from(FILE_TASKS[0].module);
+        let task = Task::new(name, module);
+        println!("{:?}", task);
+        Self { task }
     }
 
     fn init_widgets(
@@ -93,7 +87,7 @@ impl FactoryComponent for TaskModel {
             let arg_row = &adw::EntryRow::builder().title(arg.label).build();
             let sender = sender.clone();
             arg_row.connect_changed(move |row| {
-                sender.input_sender().emit(TaskInput::SetArg(
+                sender.input_sender().emit(TaskInput::SetArgs(
                     row.title().to_string(),
                     row.text().to_string(),
                 ));
@@ -111,24 +105,26 @@ impl FactoryComponent for TaskModel {
     ) {
         match message {
             TaskInput::SetName(name) => {
-                self.name = name;
+                if name.is_empty() {
+                    self.task.name = None
+                } else {
+                    self.task.name = Some(name)
+                }
             }
-            TaskInput::SetType(module) => {
-                self.task_type = module;
-                self.args = HashMap::new();
+            TaskInput::SetType(label) => {
+                // TODO: Make lookup more efficient
+                let task_entry = FILE_TASKS.iter().find(|task| task.label == label).unwrap();
+                let module = task_entry.module.to_string();
+                self.task.set_module(module);
                 while let Some(row) = widgets.task_fields.row_at_index(2) {
                     widgets.task_fields.remove(&row);
                 }
-                let task = FILE_TASKS
-                    .iter()
-                    .find(|task| task.label == self.task_type)
-                    .unwrap();
-                let args = task.fields;
+                let args = task_entry.fields;
                 args.iter().for_each(|arg| {
                     let arg_row = &adw::EntryRow::builder().title(arg.label).build();
                     let sender = sender.clone();
                     arg_row.connect_changed(move |row| {
-                        sender.input_sender().emit(TaskInput::SetArg(
+                        sender.input_sender().emit(TaskInput::SetArgs(
                             arg.key.to_string(),
                             row.text().to_string(),
                         ));
@@ -136,9 +132,13 @@ impl FactoryComponent for TaskModel {
                     widgets.task_fields.append(arg_row);
                 });
             }
-            TaskInput::SetArg(key, value) => {
-                self.args.insert(key, value);
+            TaskInput::SetArgs(key, value) => {
+                self.task.set_arg(
+                    yaml_serde::Value::String(key),
+                    yaml_serde::Value::String(value),
+                );
             }
         }
+        println!("{:?}", self.task);
     }
 }
