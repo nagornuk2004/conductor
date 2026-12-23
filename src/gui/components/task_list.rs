@@ -30,12 +30,10 @@ impl SimpleComponent for TaskListModel {
     view! {
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 20,
             set_margin_vertical: 5,
             #[local_ref]
             tasks_box -> gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 20,
             },
             gtk::Button {
                 set_label: "Add Task",

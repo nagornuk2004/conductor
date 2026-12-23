@@ -39,6 +39,7 @@ impl FactoryComponent for TaskModel {
         gtk::ListBox {
             set_selection_mode: gtk::SelectionMode::None,
             set_css_classes: &["boxed-list"],
+            set_margin_bottom: 20,
             adw::EntryRow {
                 set_title: "Name",
                 connect_changed[sender] => move |row| {
