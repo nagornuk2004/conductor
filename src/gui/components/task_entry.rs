@@ -17,7 +17,7 @@ pub struct TaskModel {
 pub enum TaskInput {
     SetName(String),
     SetType(String),
-    SetArgs(String, String),
+    SetArg(String, String),
 }
 
 #[derive(Debug)]
@@ -87,7 +87,7 @@ impl FactoryComponent for TaskModel {
             let arg_row = &adw::EntryRow::builder().title(arg.label).build();
             let sender = sender.clone();
             arg_row.connect_changed(move |row| {
-                sender.input_sender().emit(TaskInput::SetArgs(
+                sender.input_sender().emit(TaskInput::SetArg(
                     row.title().to_string(),
                     row.text().to_string(),
                 ));
@@ -124,7 +124,7 @@ impl FactoryComponent for TaskModel {
                     let arg_row = &adw::EntryRow::builder().title(arg.label).build();
                     let sender = sender.clone();
                     arg_row.connect_changed(move |row| {
-                        sender.input_sender().emit(TaskInput::SetArgs(
+                        sender.input_sender().emit(TaskInput::SetArg(
                             arg.key.to_string(),
                             row.text().to_string(),
                         ));
@@ -132,7 +132,7 @@ impl FactoryComponent for TaskModel {
                     widgets.task_fields.append(arg_row);
                 });
             }
-            TaskInput::SetArgs(key, value) => {
+            TaskInput::SetArg(key, value) => {
                 self.task.set_arg(
                     yaml_serde::Value::String(key),
                     yaml_serde::Value::String(value),
