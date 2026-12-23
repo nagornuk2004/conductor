@@ -42,7 +42,7 @@ impl FactoryComponent for TaskModel {
             adw::EntryRow {
                 set_title: "Name",
                 connect_changed[sender] => move |row| {
-                    sender.input_sender().emit(TaskInput::SetName(row.text().to_string()));
+                    sender.input(TaskInput::SetName(row.text().to_string()));
                 },
             },
             #[name(type_row)]
@@ -52,7 +52,7 @@ impl FactoryComponent for TaskModel {
                     &FILE_TASKS.iter().map(|task| task.label).collect::<Vec<_>>()
                 )),
                 connect_selected_notify[sender] => move |row| {
-                    sender.input_sender().emit(TaskInput::SetType(
+                    sender.input(TaskInput::SetType(
                         row.selected_item()
                         .unwrap()
                         .downcast::<gtk::StringObject>()
@@ -87,7 +87,7 @@ impl FactoryComponent for TaskModel {
             let arg_row = &adw::EntryRow::builder().title(arg.label).build();
             let sender = sender.clone();
             arg_row.connect_changed(move |row| {
-                sender.input_sender().emit(TaskInput::SetArg(
+                sender.input(TaskInput::SetArg(
                     row.title().to_string(),
                     row.text().to_string(),
                 ));
@@ -124,7 +124,7 @@ impl FactoryComponent for TaskModel {
                     let arg_row = &adw::EntryRow::builder().title(arg.label).build();
                     let sender = sender.clone();
                     arg_row.connect_changed(move |row| {
-                        sender.input_sender().emit(TaskInput::SetArg(
+                        sender.input(TaskInput::SetArg(
                             arg.key.to_string(),
                             row.text().to_string(),
                         ));
