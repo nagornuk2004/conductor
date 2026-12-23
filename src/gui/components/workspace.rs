@@ -51,6 +51,12 @@ impl Component for WorkspaceModel {
                     set_maximum_size: 700,
                     set_margin_all: 10,
                     gtk::Box {
+                        gtk::Label {
+                            set_label: "File Editing",
+                            set_halign: gtk::Align::Start,
+                            add_css_class: "heading",
+                            set_margin_start: 10,
+                        },
                         #[local_ref]
                         task_list_box -> gtk::Box,
                         set_orientation: gtk::Orientation::Vertical,

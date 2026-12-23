@@ -7,16 +7,18 @@ use relm4::{
 };
 use std::collections::HashMap;
 
+use crate::engine::catalog::FILE_TASKS;
+
 pub struct TaskModel {
     name: String,
-    module: String,
+    task_type: String,
     args: HashMap<String, String>,
 }
 
 #[derive(Debug)]
 pub enum TaskInput {
     SetName(String),
-    SetModule(String),
+    SetType(String),
 }
 
 #[derive(Debug)]
@@ -33,6 +35,7 @@ impl FactoryComponent for TaskModel {
     type CommandOutput = ();
 
     view! {
+        #[name(task_fields)]
         gtk::ListBox {
             set_selection_mode: gtk::SelectionMode::None,
             set_css_classes: &["boxed-list"],
@@ -42,10 +45,21 @@ impl FactoryComponent for TaskModel {
                     sender.input_sender().emit(TaskInput::SetName(row.text().to_string()));
                 },
             },
-            adw::EntryRow {
-                set_title: "Module",
-                connect_changed[sender] => move |row| {
-                    sender.input_sender().emit(TaskInput::SetModule(row.text().to_string()));
+            #[name(type_row)]
+            adw::ComboRow {
+                set_title: "Type",
+                set_model: Some(&gtk::StringList::new(
+                    &FILE_TASKS.iter().map(|task| task.label).collect::<Vec<_>>()
+                )),
+                connect_selected_notify[sender] => move |row| {
+                    sender.input_sender().emit(TaskInput::SetType(
+                        row.selected_item()
+                        .unwrap()
+                        .downcast::<gtk::StringObject>()
+                        .unwrap()
+                        .string()
+                        .to_string()
+                    ));
                 },
             },
         }
@@ -53,9 +67,13 @@ impl FactoryComponent for TaskModel {
 
     fn init_model(_init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         let name = String::from("");
-        let module = String::from("");
+        let task_type = String::from(FILE_TASKS[0].label);
         let args = HashMap::new();
-        Self { name, module, args }
+        Self {
+            name,
+            task_type,
+            args,
+        }
     }
 
     fn init_widgets(
@@ -66,16 +84,41 @@ impl FactoryComponent for TaskModel {
         sender: FactorySender<Self>,
     ) -> Self::Widgets {
         let widgets = view_output!();
+        let task = &FILE_TASKS[0];
+        let args = task.fields;
+        args.iter().for_each(|arg| {
+            widgets
+                .task_fields
+                .append(&adw::EntryRow::builder().title(arg.label).build())
+        });
         widgets
     }
 
-    fn update(&mut self, message: Self::Input, _sender: FactorySender<Self>) {
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::Input,
+        _sender: FactorySender<Self>,
+    ) {
         match message {
             TaskInput::SetName(name) => {
                 self.name = name;
             }
-            TaskInput::SetModule(module) => {
-                self.module = module;
+            TaskInput::SetType(module) => {
+                self.task_type = module;
+                while let Some(row) = widgets.task_fields.row_at_index(2) {
+                    widgets.task_fields.remove(&row);
+                }
+                let task = FILE_TASKS
+                    .iter()
+                    .find(|task| task.label == self.task_type)
+                    .unwrap();
+                let args = task.fields;
+                args.iter().for_each(|arg| {
+                    widgets
+                        .task_fields
+                        .append(&adw::EntryRow::builder().title(arg.label).build())
+                });
             }
         }
     }
