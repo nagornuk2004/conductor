@@ -61,27 +61,36 @@ impl Component for WorkspaceModel {
                         task_list_box -> gtk::Box,
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 10,
-                        gtk::Label {
-                            set_label: "Playbook Content",
-                            set_halign: gtk::Align::Start,
-                            add_css_class: "heading",
-                            set_margin_start: 10,
-                        },
-                        gtk::ScrolledWindow {
-                            set_size_request: (600, 450),
-                            add_css_class: "card",
-                            gtk::TextView {
-                                set_align: gtk::Align::Fill,
-                                set_editable: false,
-                                set_cursor_visible: false,
-                                set_monospace: true,
-                                set_margin_all: 8,
-                                #[wrap(Some)]
-                                set_buffer = &gtk::TextBuffer {
-                                    #[watch]
-                                    set_text: match &model.playbook {
-                                        Playbook::Empty => { "" },
-                                        Playbook::Loaded{text, ..} => { &text },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_spacing: 10,
+                            #[watch]
+                            set_visible: match model.playbook {
+                                Playbook::Empty => false,
+                                Playbook::Loaded{..} => true,
+                            },
+                            gtk::Label {
+                                set_label: "Playbook Content",
+                                set_halign: gtk::Align::Start,
+                                add_css_class: "heading",
+                                set_margin_start: 10,
+                            },
+                            gtk::ScrolledWindow {
+                                set_size_request: (600, 450),
+                                add_css_class: "card",
+                                gtk::TextView {
+                                    set_align: gtk::Align::Fill,
+                                    set_editable: false,
+                                    set_cursor_visible: false,
+                                    set_monospace: true,
+                                    set_margin_all: 8,
+                                    #[wrap(Some)]
+                                    set_buffer = &gtk::TextBuffer {
+                                        #[watch]
+                                        set_text: match &model.playbook {
+                                            Playbook::Empty => { "" },
+                                            Playbook::Loaded{text, ..} => { &text },
+                                        },
                                     },
                                 },
                             },
