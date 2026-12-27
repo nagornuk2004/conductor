@@ -1,0 +1,51 @@
+[
+    (
+        label: "File Editing",
+        tasks: [
+            (
+                id: "add-line",
+                label: "Add line",
+                module: "ansible.builtin.lineinfile",
+                fields: [
+                    (
+                        key: "line",
+                        kind: String,
+                        label: "Line to add",
+                        required: true,
+                    ),
+                    (
+                        key: "path",
+                        kind: String,
+                        label: "File path",
+                        required: true,
+                    ),
+                ],
+                default_fields: ["create"],
+                default_values: ["true"],
+                needs_root: false,
+            ),
+            (
+                id: "remove-line",
+                label: "Remove line",
+                module: "ansible.builtin.lineinfile",
+                fields: [
+                    (
+                        key: "regexp",
+                        kind: String,
+                        label: "Regex to match",
+                        required: true,
+                    ),
+                    (
+                        key: "path",
+                        kind: String,
+                        label: "File path",
+                        required: true,
+                    ),
+                ],
+                default_fields: ["state"],
+                default_values: ["absent"],
+                needs_root: false,
+            ),
+        ],
+    ),
+]

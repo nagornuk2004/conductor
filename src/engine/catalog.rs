@@ -1,55 +1,32 @@
-// TODO: Move contents here to a dedicated RON file later.
+use serde::Deserialize;
+use yaml_serde::Value;
 
-use crate::engine::catalog_def::{FieldKind, Section, TaskEntry, TaskField};
+#[derive(Debug, Deserialize)]
+pub struct Section {
+    pub label: String,
+    pub tasks: Vec<TaskEntry>,
+}
 
-pub static FILE_TASKS: &[TaskEntry] = &[
-    TaskEntry {
-        id: "add-line",
-        label: "Add line",
-        module: "ansible.builtin.lineinfile",
-        fields: &[
-            &TaskField {
-                key: "line",
-                kind: FieldKind::String,
-                label: "Line to add",
-                required: true,
-            },
-            &TaskField {
-                key: "path",
-                kind: FieldKind::String,
-                label: "File path",
-                required: true,
-            },
-        ],
-        default_fields: &["create"],
-        default_values: &["true"],
-        needs_root: false,
-    },
-    TaskEntry {
-        id: "remove-line",
-        label: "Remove line",
-        module: "ansible.builtin.lineinfile",
-        fields: &[
-            &TaskField {
-                key: "regexp",
-                kind: FieldKind::String,
-                label: "Regex to match",
-                required: true,
-            },
-            &TaskField {
-                key: "path",
-                kind: FieldKind::String,
-                label: "File path",
-                required: true,
-            },
-        ],
-        default_fields: &["state"],
-        default_values: &["absent"],
-        needs_root: false,
-    },
-];
+#[derive(Debug, Deserialize)]
+pub struct TaskEntry {
+    pub id: String,
+    pub label: String,
+    pub module: String,
+    pub fields: Vec<TaskField>,
+    pub default_fields: Vec<String>,
+    pub default_values: Vec<Value>,
+    pub needs_root: bool,
+}
 
-pub static SECTIONS: &[Section] = &[Section {
-    label: "File Editing",
-    tasks: FILE_TASKS,
-}];
+#[derive(Debug, Deserialize)]
+pub struct TaskField {
+    pub key: String,
+    pub label: String,
+    pub kind: FieldKind,
+    pub required: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub enum FieldKind {
+    String,
+}

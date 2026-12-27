@@ -9,6 +9,8 @@ relm4 = { version = "0.11.0", features = ["macros", "libadwaita", "gnome_50"] }
 relm4-components = "0.11.0"
 relm4-icons = "0.11.0"
 
+ron = "0.12"
+
 vte4 = "0.10.0"
 
 serde = { version = "1.0.230", features = ["derive"] }

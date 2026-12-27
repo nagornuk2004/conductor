@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use gtk::prelude::*;
 use relm4::{
     ComponentParts, ComponentSender, SimpleComponent,
@@ -7,7 +9,7 @@ use relm4::{
 };
 
 use crate::{
-    engine::play::Task,
+    engine::{catalog::Section, play::Task},
     gui::components::{
         task_entry::{TaskModel, TaskOutput},
         task_list::TaskListInput::RemoveTask,
@@ -16,6 +18,7 @@ use crate::{
 
 pub struct TaskListModel {
     tasks: FactoryVecDeque<TaskModel>,
+    tasks_def: Rc<Vec<Section>>,
 }
 
 #[derive(Debug)]
@@ -34,7 +37,7 @@ pub enum TaskListOutput {
 impl SimpleComponent for TaskListModel {
     type Input = TaskListInput;
     type Output = TaskListOutput;
-    type Init = ();
+    type Init = Rc<Vec<Section>>;
 
     view! {
         gtk::Box {
@@ -52,7 +55,7 @@ impl SimpleComponent for TaskListModel {
     }
 
     fn init(
-        _init: Self::Init,
+        init: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -62,7 +65,10 @@ impl SimpleComponent for TaskListModel {
                 .forward(sender.input_sender(), |msg| match msg {
                     TaskOutput::Remove(index) => RemoveTask(index),
                 });
-        let model = TaskListModel { tasks };
+        let model = TaskListModel {
+            tasks,
+            tasks_def: init,
+        };
         let tasks_box = model.tasks.widget();
         let widgets = view_output!();
         ComponentParts { model, widgets }
@@ -72,7 +78,7 @@ impl SimpleComponent for TaskListModel {
         let mut tasks_guard = self.tasks.guard();
         match message {
             TaskListInput::AddTask => {
-                tasks_guard.push_back(());
+                tasks_guard.push_back(self.tasks_def.clone());
             }
             TaskListInput::RemoveTask(index) => {
                 tasks_guard.remove(index.current_index());

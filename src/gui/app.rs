@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use gio::File;
 use gtk::{gio, prelude::*};
 use relm4::{
@@ -5,10 +7,9 @@ use relm4::{
     adw, gtk,
 };
 
-use crate::gui::components::{
-    workspace::{Playbook, WorkspaceInput, WorkspaceModel},
-    welcome::{WelcomeModel, WelcomeOutput},
-};
+use crate::{engine::catalog::Section, gui::components::{
+    welcome::{WelcomeModel, WelcomeOutput}, workspace::{Playbook, WorkspaceInput, WorkspaceModel},
+}};
 
 pub enum View {
     Welcome,
@@ -31,7 +32,7 @@ pub enum AppInput {
 impl SimpleComponent for AppModel {
     type Input = AppInput;
     type Output = ();
-    type Init = ();
+    type Init = Rc<Vec<Section>>;
 
     view! {
         adw::ApplicationWindow {
@@ -55,7 +56,7 @@ impl SimpleComponent for AppModel {
     }
 
     fn init(
-        _init: Self::Init,
+        init: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -66,7 +67,7 @@ impl SimpleComponent for AppModel {
                 WelcomeOutput::CreateNew => AppInput::CreateNew,
             },
         );
-        let workspace = WorkspaceModel::builder().launch(Playbook::Empty).detach();
+        let workspace = WorkspaceModel::builder().launch((Playbook::Empty, init.clone())).detach();
         let view = View::Welcome;
         let model = AppModel {
             welcome,

@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, rc::Rc};
 
 use gio::File;
 use gtk::{gio, prelude::*};
@@ -12,8 +12,7 @@ use vte4::{
 };
 
 use crate::{
-    engine::play::{Play, Task},
-    gui::components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
+    engine::{catalog::Section, play::{Play, Task}}, gui::components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
 };
 
 const SNAP_HEIGHT: i32 = 50;
@@ -47,7 +46,7 @@ pub enum WorkspaceInput {
 impl Component for WorkspaceModel {
     type Input = WorkspaceInput;
     type Output = ();
-    type Init = Playbook;
+    type Init = (Playbook, Rc<Vec<Section>>);
     type CommandOutput = ();
 
     view! {
@@ -184,14 +183,14 @@ impl Component for WorkspaceModel {
     ) -> ComponentParts<Self> {
         let task_list =
             TaskListModel::builder()
-                .launch(())
+                .launch(init.1)
                 .forward(sender.clone().input_sender(), |msg| match msg {
                     TaskListOutput::TasksCollected(tasks) => WorkspaceInput::TasksCollected(tasks),
                 });
         let play = Play::new();
         let model = WorkspaceModel {
             play,
-            playbook: init,
+            playbook: init.0,
             task_list,
             show_console: false,
             console_position: 500,

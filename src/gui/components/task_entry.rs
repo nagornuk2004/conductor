@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use adw::prelude::*;
 use relm4::{
     FactorySender, adw,
@@ -7,14 +9,14 @@ use relm4::{
 };
 
 use crate::engine::{
-    catalog::FILE_TASKS,
-    catalog_def::{TaskEntry, TaskField},
+    catalog::{Section, TaskEntry, TaskField},
     play::Task,
 };
 
 #[derive(Clone)]
 pub struct TaskModel {
     pub task: Task,
+    tasks_def: Rc<Vec<Section>>,
 }
 
 #[allow(clippy::enum_variant_names)]
@@ -35,7 +37,7 @@ impl FactoryComponent for TaskModel {
     type ParentWidget = gtk::Box;
     type Input = TaskInput;
     type Output = TaskOutput;
-    type Init = ();
+    type Init = Rc<Vec<Section>>;
     type CommandOutput = ();
 
     view! {
@@ -54,7 +56,7 @@ impl FactoryComponent for TaskModel {
             adw::ComboRow {
                 set_title: "Type",
                 set_model: Some(&gtk::StringList::new(
-                    &FILE_TASKS.iter().map(|task| task.label).collect::<Vec<_>>()
+                    self.tasks_def.first().unwrap().tasks.iter().map(|task| task.label.as_str()).collect::<Vec<_>>().as_slice()
                 )),
                 connect_selected_notify[sender] => move |row| {
                     sender.input(TaskInput::SetType(
@@ -70,12 +72,13 @@ impl FactoryComponent for TaskModel {
         }
     }
 
-    fn init_model(_init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
+    fn init_model(init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
+        let tasks_def = init;
         let name = String::from("");
-        let module = String::from(FILE_TASKS[0].module);
+        let module = tasks_def.first().unwrap().tasks[0].module.clone();
         let task = Task::new(name, module);
         println!("{:?}", task);
-        Self { task }
+        Self { task, tasks_def }
     }
 
     fn init_widgets(
@@ -86,8 +89,8 @@ impl FactoryComponent for TaskModel {
         sender: FactorySender<Self>,
     ) -> Self::Widgets {
         let mut widgets = view_output!();
-        let task = &FILE_TASKS[0];
-        build_arg_rows(task.fields, &mut widgets.task_fields, sender.clone());
+        let task = self.tasks_def.first().unwrap().tasks.first().unwrap();
+        build_arg_rows(&task.fields, &mut widgets.task_fields, sender.clone());
         set_default_fields(task, sender);
         widgets
     }
@@ -108,13 +111,20 @@ impl FactoryComponent for TaskModel {
             }
             TaskInput::SetType(label) => {
                 // TODO: Make lookup more efficient
-                let task_entry = FILE_TASKS.iter().find(|task| task.label == label).unwrap();
+                let task_entry = self
+                    .tasks_def
+                    .first()
+                    .unwrap()
+                    .tasks
+                    .iter()
+                    .find(|task| task.label == label)
+                    .unwrap();
                 let module = task_entry.module.to_string();
                 self.task.set_module(module);
                 while let Some(row) = widgets.task_fields.row_at_index(2) {
                     widgets.task_fields.remove(&row);
                 }
-                build_arg_rows(task_entry.fields, &mut widgets.task_fields, sender.clone());
+                build_arg_rows(&task_entry.fields, &mut widgets.task_fields, sender.clone());
                 set_default_fields(task_entry, sender);
             }
             TaskInput::SetArg(key, value) => {
@@ -129,24 +139,22 @@ impl FactoryComponent for TaskModel {
 }
 
 fn build_arg_rows(
-    args: &'static [&'static TaskField],
+    args: &[TaskField],
     widget: &mut gtk::ListBox,
     sender: FactorySender<TaskModel>,
 ) {
     args.iter().for_each(|arg| {
-        let arg_row = &adw::EntryRow::builder().title(arg.label).build();
+        let arg_row = &adw::EntryRow::builder().title(arg.label.clone()).build();
+        let key = arg.key.clone();
         let sender = sender.clone();
         arg_row.connect_changed(move |row| {
-            sender.input(TaskInput::SetArg(
-                arg.key.to_string(),
-                row.text().to_string(),
-            ));
+            sender.input(TaskInput::SetArg(key.clone(), row.text().to_string()));
         });
         widget.append(arg_row);
     });
 }
 
-fn set_default_fields(task_entry: &'static TaskEntry, sender: FactorySender<TaskModel>) {
+fn set_default_fields(task_entry: &TaskEntry, sender: FactorySender<TaskModel>) {
     task_entry
         .default_fields
         .iter()
@@ -154,7 +162,10 @@ fn set_default_fields(task_entry: &'static TaskEntry, sender: FactorySender<Task
         .for_each(|(index, field)| {
             sender.input(TaskInput::SetArg(
                 field.to_string(),
-                task_entry.default_values[index].to_string(),
+                task_entry.default_values[index]
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
             ))
         });
 }
