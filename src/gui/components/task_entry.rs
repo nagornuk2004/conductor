@@ -6,7 +6,7 @@ use relm4::{
     prelude::{DynamicIndex, FactoryComponent},
 };
 
-use crate::engine::{catalog::FILE_TASKS, play::Task};
+use crate::engine::{catalog::FILE_TASKS, catalog_def::TaskField, play::Task};
 
 #[derive(Clone)]
 pub struct TaskModel {
@@ -81,20 +81,9 @@ impl FactoryComponent for TaskModel {
         _returned_widget: &<Self::ParentWidget as FactoryView>::ReturnedWidget,
         sender: FactorySender<Self>,
     ) -> Self::Widgets {
-        let widgets = view_output!();
+        let mut widgets = view_output!();
         let task = &FILE_TASKS[0];
-        let args = task.fields;
-        args.iter().for_each(|arg| {
-            let arg_row = &adw::EntryRow::builder().title(arg.label).build();
-            let sender = sender.clone();
-            arg_row.connect_changed(move |row| {
-                sender.input(TaskInput::SetArg(
-                    arg.key.to_string(),
-                    row.text().to_string(),
-                ));
-            });
-            widgets.task_fields.append(arg_row);
-        });
+        build_arg_rows(task.fields, &mut widgets.task_fields, sender);
         widgets
     }
 
@@ -121,18 +110,7 @@ impl FactoryComponent for TaskModel {
                 while let Some(row) = widgets.task_fields.row_at_index(2) {
                     widgets.task_fields.remove(&row);
                 }
-                let args = task_entry.fields;
-                args.iter().for_each(|arg| {
-                    let arg_row = &adw::EntryRow::builder().title(arg.label).build();
-                    let sender = sender.clone();
-                    arg_row.connect_changed(move |row| {
-                        sender.input(TaskInput::SetArg(
-                            arg.key.to_string(),
-                            row.text().to_string(),
-                        ));
-                    });
-                    widgets.task_fields.append(arg_row);
-                });
+                build_arg_rows(task_entry.fields, &mut widgets.task_fields, sender);
             }
             TaskInput::SetArg(key, value) => {
                 self.task.set_arg(
@@ -143,4 +121,22 @@ impl FactoryComponent for TaskModel {
         }
         println!("{:?}", self.task);
     }
+}
+
+fn build_arg_rows(
+    args: &'static [&'static TaskField],
+    widget: &mut gtk::ListBox,
+    sender: FactorySender<TaskModel>,
+) {
+    args.iter().for_each(|arg| {
+        let arg_row = &adw::EntryRow::builder().title(arg.label).build();
+        let sender = sender.clone();
+        arg_row.connect_changed(move |row| {
+            sender.input(TaskInput::SetArg(
+                arg.key.to_string(),
+                row.text().to_string(),
+            ));
+        });
+        widget.append(arg_row);
+    });
 }
