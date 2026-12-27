@@ -6,7 +6,11 @@ use relm4::{
     prelude::{DynamicIndex, FactoryComponent},
 };
 
-use crate::engine::{catalog::FILE_TASKS, catalog_def::TaskField, play::Task};
+use crate::engine::{
+    catalog::FILE_TASKS,
+    catalog_def::{TaskEntry, TaskField},
+    play::Task,
+};
 
 #[derive(Clone)]
 pub struct TaskModel {
@@ -83,7 +87,8 @@ impl FactoryComponent for TaskModel {
     ) -> Self::Widgets {
         let mut widgets = view_output!();
         let task = &FILE_TASKS[0];
-        build_arg_rows(task.fields, &mut widgets.task_fields, sender);
+        build_arg_rows(task.fields, &mut widgets.task_fields, sender.clone());
+        set_default_fields(task, sender);
         widgets
     }
 
@@ -103,14 +108,14 @@ impl FactoryComponent for TaskModel {
             }
             TaskInput::SetType(label) => {
                 // TODO: Make lookup more efficient
-                // TODO: Set default args
                 let task_entry = FILE_TASKS.iter().find(|task| task.label == label).unwrap();
                 let module = task_entry.module.to_string();
                 self.task.set_module(module);
                 while let Some(row) = widgets.task_fields.row_at_index(2) {
                     widgets.task_fields.remove(&row);
                 }
-                build_arg_rows(task_entry.fields, &mut widgets.task_fields, sender);
+                build_arg_rows(task_entry.fields, &mut widgets.task_fields, sender.clone());
+                set_default_fields(task_entry, sender);
             }
             TaskInput::SetArg(key, value) => {
                 self.task.set_arg(
@@ -139,4 +144,17 @@ fn build_arg_rows(
         });
         widget.append(arg_row);
     });
+}
+
+fn set_default_fields(task_entry: &'static TaskEntry, sender: FactorySender<TaskModel>) {
+    task_entry
+        .default_fields
+        .iter()
+        .enumerate()
+        .for_each(|(index, field)| {
+            sender.input(TaskInput::SetArg(
+                field.to_string(),
+                task_entry.default_values[index].to_string(),
+            ))
+        });
 }
