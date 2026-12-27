@@ -8,6 +8,8 @@ pub struct TaskEntry {
     pub label: &'static str,
     pub module: &'static str,
     pub fields: &'static [&'static TaskField],
+    pub default_fields: &'static [&'static str],
+    pub default_values: &'static [&'static str],
     pub needs_root: bool, // become: true
 }
 

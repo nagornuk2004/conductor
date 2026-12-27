@@ -21,6 +21,8 @@ pub static FILE_TASKS: &[TaskEntry] = &[
                 required: true,
             },
         ],
+        default_fields: &["create"],
+        default_values: &["true"],
         needs_root: false,
     },
     TaskEntry {
@@ -29,7 +31,7 @@ pub static FILE_TASKS: &[TaskEntry] = &[
         module: "ansible.builtin.lineinfile",
         fields: &[
             &TaskField {
-                key: "line",
+                key: "regexp",
                 kind: FieldKind::String,
                 label: "Regex to match",
                 required: true,
@@ -41,6 +43,8 @@ pub static FILE_TASKS: &[TaskEntry] = &[
                 required: true,
             },
         ],
+        default_fields: &["state"],
+        default_values: &["absent"],
         needs_root: false,
     },
 ];
