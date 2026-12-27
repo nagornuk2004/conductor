@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Mapping, Value};
 
-#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Play {
     pub name: Option<String>,
     pub hosts: String,
@@ -10,7 +10,22 @@ pub struct Play {
     pub rest: Mapping,
 }
 
-#[derive(Debug, Deserialize, Serialize, PartialEq)]
+impl Play {
+    pub fn new() -> Self {
+        let name = Some("My Play".to_string());
+        let hosts = "localhost".to_string();
+        let tasks = Vec::new();
+        let rest = Mapping::new();
+        Play {
+            name,
+            hosts,
+            tasks,
+            rest,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Task {
     pub name: Option<String>,
     #[serde(flatten)]

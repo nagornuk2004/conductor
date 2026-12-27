@@ -6,9 +6,12 @@ use relm4::{
     prelude::*,
 };
 
-use crate::gui::components::{
-    task_entry::{TaskModel, TaskOutput},
-    task_list::TaskListInput::RemoveTask,
+use crate::{
+    engine::play::Task,
+    gui::components::{
+        task_entry::{TaskModel, TaskOutput},
+        task_list::TaskListInput::RemoveTask,
+    },
 };
 
 pub struct TaskListModel {
@@ -19,12 +22,18 @@ pub struct TaskListModel {
 pub enum TaskListInput {
     AddTask,
     RemoveTask(DynamicIndex),
+    CollectTasks,
+}
+
+#[derive(Debug)]
+pub enum TaskListOutput {
+    TasksCollected(Vec<Task>),
 }
 
 #[relm4::component(pub)]
 impl SimpleComponent for TaskListModel {
     type Input = TaskListInput;
-    type Output = ();
+    type Output = TaskListOutput;
     type Init = ();
 
     view! {
@@ -59,7 +68,7 @@ impl SimpleComponent for TaskListModel {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         let mut tasks_guard = self.tasks.guard();
         match message {
             TaskListInput::AddTask => {
@@ -67,6 +76,15 @@ impl SimpleComponent for TaskListModel {
             }
             TaskListInput::RemoveTask(index) => {
                 tasks_guard.remove(index.current_index());
+            }
+            TaskListInput::CollectTasks => {
+                let tasks_vec: Vec<Task> = tasks_guard
+                    .iter()
+                    .map(|task_model| task_model.task.clone())
+                    .collect();
+                sender
+                    .output_sender()
+                    .emit(TaskListOutput::TasksCollected(tasks_vec));
             }
         }
     }

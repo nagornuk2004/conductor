@@ -1,21 +1,31 @@
+use std::fs;
+
 use gio::File;
 use gtk::{gio, prelude::*};
-use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt, adw, gtk};
+use relm4::{
+    Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt,
+    adw, gtk,
+};
 use vte4::{
     self, TerminalExt, TerminalExtManual,
     gtk::{gdk::RGBA, glib::SpawnFlags},
 };
 
-use crate::gui::components::task_list::TaskListModel;
+use crate::{
+    engine::play::{Play, Task},
+    gui::components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
+};
 
 const SNAP_HEIGHT: i32 = 50;
 
+#[derive(PartialEq)]
 pub enum Playbook {
     Empty,
     Loaded { file: File, text: String },
 }
 
 pub struct WorkspaceModel {
+    play: Play,
     playbook: Playbook,
     task_list: Controller<TaskListModel>,
     show_console: bool,
@@ -28,6 +38,8 @@ pub enum WorkspaceInput {
     Load(File),
     ToggleConsole,
     SetConsoleVisibility(bool),
+    CollectTasks,
+    TasksCollected(Vec<Task>),
     Run,
 }
 
@@ -102,7 +114,7 @@ impl Component for WorkspaceModel {
                                 set_label: "Run",
                                 add_css_class: "suggested-action",
                                 connect_clicked[sender] => move |_| {
-                                    sender.input(WorkspaceInput::Run);
+                                    sender.input(WorkspaceInput::CollectTasks);
                                 },
                             },
                         },
@@ -170,8 +182,15 @@ impl Component for WorkspaceModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let task_list = TaskListModel::builder().launch(()).detach();
+        let task_list =
+            TaskListModel::builder()
+                .launch(())
+                .forward(sender.clone().input_sender(), |msg| match msg {
+                    TaskListOutput::TasksCollected(tasks) => WorkspaceInput::TasksCollected(tasks),
+                });
+        let play = Play::new();
         let model = WorkspaceModel {
+            play,
             playbook: init,
             task_list,
             show_console: false,
@@ -213,29 +232,43 @@ impl Component for WorkspaceModel {
             WorkspaceInput::SetConsoleVisibility(is_visible) => {
                 self.show_console = is_visible;
             }
+            WorkspaceInput::CollectTasks => {
+                self.task_list.emit(TaskListInput::CollectTasks);
+            }
+            WorkspaceInput::TasksCollected(tasks) => {
+                self.play.tasks = tasks;
+                sender.input(WorkspaceInput::Run);
+            }
             WorkspaceInput::Run => {
-                let file_path = match &self.playbook {
-                    Playbook::Empty => "".to_string(),
-                    Playbook::Loaded { file, .. } => {
-                        file.path().unwrap().to_string_lossy().to_string()
-                    }
-                };
                 if !self.show_console {
                     sender.input(WorkspaceInput::ToggleConsole);
                 }
                 widgets.console.reset(true, true);
                 widgets.console.feed(b"\x1b[?25l");
-                widgets.console.spawn_async(
-                    vte4::PtyFlags::DEFAULT,
-                    Some(&std::env::var("HOME").unwrap()),
-                    &["ansible-playbook", &file_path],
-                    &[],
-                    SpawnFlags::DEFAULT,
-                    || {},
-                    600,
-                    gio::Cancellable::NONE,
-                    |_| {},
-                );
+                if let Playbook::Loaded { file, .. } = &self.playbook {
+                    let Some(loaded_playbook_path) = file.path() else {
+                        panic!("Expected valid path")
+                    };
+                    let loaded_playbook_path = loaded_playbook_path.to_string_lossy().to_string();
+                    widgets.console.spawn_async(
+                        vte4::PtyFlags::DEFAULT,
+                        Some(&std::env::var("HOME").unwrap()),
+                        &["ansible-playbook", &loaded_playbook_path],
+                        &[],
+                        SpawnFlags::DEFAULT,
+                        || {},
+                        600,
+                        gio::Cancellable::NONE,
+                        |_| {},
+                    );
+                }
+                if !self.play.tasks.is_empty() {
+                    let temp_playbook_path = format!("/tmp/conductor-{}.yaml", "temp"); // TODO: Timestamp
+                    let yaml =
+                        "---\n".to_string() + &yaml_serde::to_string(&vec![&self.play]).unwrap();
+                    fs::write(temp_playbook_path, yaml).unwrap();
+                    // TODO: Execute the playbook
+                }
             }
         }
         self.update_view(widgets, sender);

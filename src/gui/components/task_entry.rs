@@ -8,8 +8,9 @@ use relm4::{
 
 use crate::engine::{catalog::FILE_TASKS, play::Task};
 
+#[derive(Clone)]
 pub struct TaskModel {
-    task: Task,
+    pub task: Task,
 }
 
 #[allow(clippy::enum_variant_names)]
@@ -88,7 +89,7 @@ impl FactoryComponent for TaskModel {
             let sender = sender.clone();
             arg_row.connect_changed(move |row| {
                 sender.input(TaskInput::SetArg(
-                    row.title().to_string(),
+                    arg.key.to_string(),
                     row.text().to_string(),
                 ));
             });
@@ -113,6 +114,7 @@ impl FactoryComponent for TaskModel {
             }
             TaskInput::SetType(label) => {
                 // TODO: Make lookup more efficient
+                // TODO: Set default args
                 let task_entry = FILE_TASKS.iter().find(|task| task.label == label).unwrap();
                 let module = task_entry.module.to_string();
                 self.task.set_module(module);
