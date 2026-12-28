@@ -265,8 +265,18 @@ impl Component for WorkspaceModel {
                     let temp_playbook_path = format!("/tmp/conductor-{}.yaml", "temp"); // TODO: Timestamp
                     let yaml =
                         "---\n".to_string() + &yaml_serde::to_string(&vec![&self.play]).unwrap();
-                    fs::write(temp_playbook_path, yaml).unwrap();
-                    // TODO: Execute the playbook
+                    fs::write(&temp_playbook_path, yaml).unwrap();
+                    widgets.console.spawn_async(
+                        vte4::PtyFlags::DEFAULT,
+                        Some(&std::env::var("HOME").unwrap()),
+                        &["ansible-playbook", &temp_playbook_path],
+                        &[],
+                        SpawnFlags::DEFAULT,
+                        || {},
+                        600,
+                        gio::Cancellable::NONE,
+                        |_| {},
+                    );
                 }
             }
         }

@@ -77,7 +77,6 @@ impl FactoryComponent for TaskModel {
         let name = String::from("");
         let module = tasks_def.first().unwrap().tasks[0].module.clone();
         let task = Task::new(name, module);
-        println!("{:?}", task);
         Self { task, tasks_def }
     }
 
@@ -134,7 +133,6 @@ impl FactoryComponent for TaskModel {
                 );
             }
         }
-        println!("{:?}", self.task);
     }
 }
 
