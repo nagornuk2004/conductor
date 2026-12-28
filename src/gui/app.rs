@@ -7,9 +7,13 @@ use relm4::{
     adw, gtk,
 };
 
-use crate::{engine::catalog::Section, gui::components::{
-    welcome::{WelcomeModel, WelcomeOutput}, workspace::{Playbook, WorkspaceInput, WorkspaceModel},
-}};
+use crate::{
+    engine::catalog::Section,
+    gui::components::{
+        welcome::{WelcomeModel, WelcomeOutput},
+        workspace::{Playbook, WorkspaceInput, WorkspaceModel},
+    },
+};
 
 pub enum View {
     Welcome,
@@ -67,7 +71,9 @@ impl SimpleComponent for AppModel {
                 WelcomeOutput::CreateNew => AppInput::CreateNew,
             },
         );
-        let workspace = WorkspaceModel::builder().launch((Playbook::Empty, init.clone())).detach();
+        let workspace = WorkspaceModel::builder()
+            .launch((Playbook::Empty, init.clone()))
+            .detach();
         let view = View::Welcome;
         let model = AppModel {
             welcome,

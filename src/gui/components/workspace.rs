@@ -12,7 +12,11 @@ use vte4::{
 };
 
 use crate::{
-    engine::{catalog::Section, play::{Play, Task}}, gui::components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
+    engine::{
+        catalog::Section,
+        play::{Play, Task},
+    },
+    gui::components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
 };
 
 const SNAP_HEIGHT: i32 = 50;

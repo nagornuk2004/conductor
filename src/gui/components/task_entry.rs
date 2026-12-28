@@ -136,11 +136,7 @@ impl FactoryComponent for TaskModel {
     }
 }
 
-fn build_arg_rows(
-    args: &[TaskField],
-    widget: &mut gtk::ListBox,
-    sender: FactorySender<TaskModel>,
-) {
+fn build_arg_rows(args: &[TaskField], widget: &mut gtk::ListBox, sender: FactorySender<TaskModel>) {
     args.iter().for_each(|arg| {
         let arg_row = &adw::EntryRow::builder().title(arg.label.clone()).build();
         let key = arg.key.clone();
