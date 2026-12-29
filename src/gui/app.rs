@@ -4,7 +4,8 @@ use gio::File;
 use gtk::{gio, prelude::*};
 use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, SimpleComponent,
-    adw, gtk,
+    adw::{self, prelude::AdwApplicationWindowExt},
+    gtk,
 };
 
 use crate::{
@@ -40,21 +41,17 @@ impl SimpleComponent for AppModel {
 
     view! {
         adw::ApplicationWindow {
-            set_title: Some("Conductor"),
             set_default_size: (1000, 800),
             set_size_request: (600, 400),
-            adw::ToolbarView {
-                add_top_bar = &adw::HeaderBar,
-                #[watch]
-                set_content: match model.view {
-                    // match statement requires the same return type in all arms
-                    View::Welcome => {
-                        Some(model.welcome.widget().upcast_ref::<gtk::Widget>())
-                    },
-                    View::Workspace => {
-                        Some(model.workspace.widget().upcast_ref::<gtk::Widget>())
-                    }
-                }
+            #[watch]
+            set_content: match model.view {
+                // match statement requires the same return type in all arms
+                View::Welcome => {
+                    Some(model.welcome.widget().upcast_ref::<gtk::Widget>())
+                },
+                View::Workspace => {
+                    Some(model.workspace.widget().upcast_ref::<gtk::Widget>())
+                },
             },
         },
     }
