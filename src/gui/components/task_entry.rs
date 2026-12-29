@@ -48,6 +48,13 @@ impl FactoryComponent for TaskModel {
             set_margin_bottom: 20,
             adw::EntryRow {
                 set_title: "Name",
+                add_suffix = &gtk::Button {
+                    set_icon_name: "user-trash-symbolic",
+                    set_valign: gtk::Align::Center,
+                    connect_clicked[sender, index] => move |_| {
+                        sender.output(TaskOutput::Remove(index.clone())).unwrap();
+                    },
+                },
                 connect_changed[sender] => move |row| {
                     sender.input(TaskInput::SetName(row.text().to_string()));
                 },
@@ -82,7 +89,7 @@ impl FactoryComponent for TaskModel {
 
     fn init_widgets(
         &mut self,
-        _index: &DynamicIndex,
+        index: &DynamicIndex,
         root: Self::Root,
         _returned_widget: &<Self::ParentWidget as FactoryView>::ReturnedWidget,
         sender: FactorySender<Self>,
