@@ -17,7 +17,10 @@ use crate::{
         catalog::Section,
         play::{Play, Task},
     },
-    gui::components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
+    gui::{
+        components::task_list::{TaskListInput, TaskListModel, TaskListOutput},
+        widgets::playbook_textview::playbook_textview,
+    },
 };
 
 const SNAP_HEIGHT: i32 = 50;
@@ -94,40 +97,6 @@ impl Component for WorkspaceModel {
                             gtk::Box {
                                 set_orientation: gtk::Orientation::Vertical,
                                 set_spacing: 10,
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Vertical,
-                                    set_spacing: 10,
-                                    #[watch]
-                                    set_visible: match model.playbook {
-                                        Playbook::Empty => false,
-                                        Playbook::Loaded{..} => true,
-                                    },
-                                    gtk::Label {
-                                        set_label: "Playbook Content",
-                                        set_halign: gtk::Align::Start,
-                                        add_css_class: "heading",
-                                        set_margin_start: 10,
-                                    },
-                                    gtk::ScrolledWindow {
-                                        set_size_request: (600, 450),
-                                        add_css_class: "card",
-                                        gtk::TextView {
-                                            set_align: gtk::Align::Fill,
-                                            set_editable: false,
-                                            set_cursor_visible: false,
-                                            set_monospace: true,
-                                            set_margin_all: 8,
-                                            #[wrap(Some)]
-                                            set_buffer = &gtk::TextBuffer {
-                                                #[watch]
-                                                set_text: match &model.playbook {
-                                                    Playbook::Empty => { "" },
-                                                    Playbook::Loaded{text, ..} => { &text },
-                                                },
-                                            },
-                                        },
-                                    },
-                                },
                                 gtk::Box {
                                     set_spacing: 10,
                                     set_align: gtk::Align::End,
@@ -258,6 +227,8 @@ impl Component for WorkspaceModel {
                 let (bytes, _) = file.load_contents(gio::Cancellable::NONE).unwrap();
                 let text = String::from_utf8_lossy(&bytes).into();
                 self.playbook = Playbook::Loaded { file, text };
+                let unparsed_playbook = adw::ActionRow::builder().title("Unparsed").build();
+                widgets.sidebar_list.append(&unparsed_playbook);
             }
             // Do not update show_console in the model from here;
             // the signal closure in view! does that
@@ -278,9 +249,18 @@ impl Component for WorkspaceModel {
                 widgets
                     .tasks_widget
                     .remove(&widgets.tasks_widget.first_child().unwrap());
-                widgets
-                    .tasks_widget
-                    .prepend(self.task_lists[index].widget());
+                // Prepend "unparsed" widget; otherwise plain task list widget
+                if index == self.task_lists.len() {
+                    let Playbook::Loaded { text, .. } = &self.playbook else {
+                        return;
+                    };
+                    let unparsed_view = playbook_textview(text);
+                    widgets.tasks_widget.prepend(&unparsed_view)
+                } else {
+                    widgets
+                        .tasks_widget
+                        .prepend(self.task_lists[index].widget());
+                }
             }
             WorkspaceInput::CollectTasks => {
                 self.play.tasks = Vec::new();
