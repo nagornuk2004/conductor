@@ -1,7 +1,8 @@
 use std::{fs, rc::Rc};
 
+use adw::prelude::*;
 use gio::File;
-use gtk::{gio, prelude::*};
+use gtk::gio;
 use relm4::{
     Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt,
     adw, gtk,
@@ -30,7 +31,8 @@ pub enum Playbook {
 pub struct WorkspaceModel {
     play: Play,
     playbook: Playbook,
-    task_list: Controller<TaskListModel>,
+    task_lists: Vec<Controller<TaskListModel>>,
+    tasks_collections_due: usize,
     show_console: bool,
     console_position: i32,
 }
@@ -41,6 +43,7 @@ pub enum WorkspaceInput {
     Load(File),
     ToggleConsole,
     SetConsoleVisibility(bool),
+    SetCurrentView(usize),
     CollectTasks,
     TasksCollected(Vec<Task>),
     Run,
@@ -54,130 +57,151 @@ impl Component for WorkspaceModel {
     type CommandOutput = ();
 
     view! {
-        #[name(paned)]
-        gtk::Paned {
-            set_orientation: gtk::Orientation::Vertical,
-            // Any value works here that is bigger than 0
-            set_position: root.size(gtk::Orientation::Vertical) - 1,
-            set_resize_end_child: false,
+        adw::ToolbarView {
+            set_top_bar_style: adw::ToolbarStyle::Raised,
+            add_top_bar = &adw::HeaderBar,
             #[wrap(Some)]
-            set_start_child = &gtk::ScrolledWindow {
-                adw::Clamp {
-                    set_maximum_size: 700,
-                    set_margin_all: 10,
-                    gtk::Box {
-                        gtk::Label {
-                            set_label: "File Editing",
-                            set_halign: gtk::Align::Start,
-                            add_css_class: "heading",
-                            set_margin_start: 10,
+            set_content = &adw::OverlaySplitView {
+                #[wrap(Some)]
+                set_sidebar = &adw::NavigationPage {
+                    set_title: "Workspace",
+                    adw::ToolbarView {
+                        #[name(sidebar_list)]
+                        gtk::ListBox {
+                            set_css_classes: &["navigation-sidebar"],
+                            connect_row_selected[sender] => move |_, selected_row| {
+                                let Some(row) = selected_row else {
+                                    return; // Without this, it panics on shutdown (when clearing row)
+                                };
+                                sender.input(WorkspaceInput::SetCurrentView(row.index() as usize));
+                            },
                         },
-                        #[local_ref]
-                        task_list_box -> gtk::Box,
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 10,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 10,
-                            #[watch]
-                            set_visible: match model.playbook {
-                                Playbook::Empty => false,
-                                Playbook::Loaded{..} => true,
-                            },
-                            gtk::Label {
-                                set_label: "Playbook Content",
-                                set_halign: gtk::Align::Start,
-                                add_css_class: "heading",
-                                set_margin_start: 10,
-                            },
-                            gtk::ScrolledWindow {
-                                set_size_request: (600, 450),
-                                add_css_class: "card",
-                                gtk::TextView {
-                                    set_align: gtk::Align::Fill,
-                                    set_editable: false,
-                                    set_cursor_visible: false,
-                                    set_monospace: true,
-                                    set_margin_all: 8,
-                                    #[wrap(Some)]
-                                    set_buffer = &gtk::TextBuffer {
-                                        #[watch]
-                                        set_text: match &model.playbook {
-                                            Playbook::Empty => { "" },
-                                            Playbook::Loaded{text, ..} => { &text },
+                    },
+                },
+                #[wrap(Some)]
+                #[name(paned)]
+                set_content = &gtk::Paned {
+                    set_orientation: gtk::Orientation::Vertical,
+                    // Any value works here that is bigger than 0
+                    set_position: root.size(gtk::Orientation::Vertical) - 1,
+                    set_resize_end_child: false,
+                    #[wrap(Some)]
+                    set_start_child = &gtk::ScrolledWindow {
+                        adw::Clamp {
+                            set_maximum_size: 700,
+                            set_margin_all: 10,
+                            #[name(tasks_widget)]
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_spacing: 10,
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_spacing: 10,
+                                    #[watch]
+                                    set_visible: match model.playbook {
+                                        Playbook::Empty => false,
+                                        Playbook::Loaded{..} => true,
+                                    },
+                                    gtk::Label {
+                                        set_label: "Playbook Content",
+                                        set_halign: gtk::Align::Start,
+                                        add_css_class: "heading",
+                                        set_margin_start: 10,
+                                    },
+                                    gtk::ScrolledWindow {
+                                        set_size_request: (600, 450),
+                                        add_css_class: "card",
+                                        gtk::TextView {
+                                            set_align: gtk::Align::Fill,
+                                            set_editable: false,
+                                            set_cursor_visible: false,
+                                            set_monospace: true,
+                                            set_margin_all: 8,
+                                            #[wrap(Some)]
+                                            set_buffer = &gtk::TextBuffer {
+                                                #[watch]
+                                                set_text: match &model.playbook {
+                                                    Playbook::Empty => { "" },
+                                                    Playbook::Loaded{text, ..} => { &text },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                                gtk::Box {
+                                    set_spacing: 10,
+                                    set_align: gtk::Align::End,
+                                    gtk::Button {
+                                        set_label: "Run",
+                                        add_css_class: "suggested-action",
+                                        connect_clicked[sender] => move |_| {
+                                            // Emit a signal to each task list to send its tasks up the
+                                            // component tree. Run the playbook once all task lists were
+                                            // added to the play's task list.
+                                            sender.input(WorkspaceInput::CollectTasks);
                                         },
                                     },
                                 },
                             },
                         },
-                        gtk::Box {
-                            set_spacing: 10,
-                            set_align: gtk::Align::End,
-                            gtk::Button {
-                                set_label: "Run",
-                                add_css_class: "suggested-action",
-                                connect_clicked[sender] => move |_| {
-                                    sender.input(WorkspaceInput::CollectTasks);
+                    },
+                    // Handle the signal synchronously here instead of in update_with_view() to prevent the
+                    // console from flickering while the drag position is within the "snap" range
+                    connect_position_notify[sender, console_bar] => move |paned| {
+                        let paned_height = paned.height();
+                        let bar_height = console_bar.height();
+                        // Prevent toolbar from being hidden on paned initialisation
+                        if paned_height <= 0 || bar_height <= 0 {
+                            return;
+                        }
+                        let paned_position = paned.position();
+                        let collapse = (paned_position + bar_height) > (paned_height - SNAP_HEIGHT);
+                        if collapse {
+                            paned.set_position(paned.max_position() - bar_height);
+                        }
+                        sender.input(WorkspaceInput::SetConsoleVisibility(!collapse));
+                    },
+                    #[wrap(Some)]
+                    set_end_child = &adw::ToolbarView {
+                        add_css_class: "flat",
+                        set_height_request: 30,
+                        #[name(console_bar)]
+                        add_top_bar = &adw::HeaderBar {
+                            set_show_title: false,
+                            set_show_end_title_buttons: false,
+                            pack_start = &gtk::Button {
+                                set_label: "Console",
+                                #[watch]
+                                add_css_class: match model.show_console {
+                                    true => {"raised"},
+                                    false => {"flat"},
                                 },
+                                #[watch]
+                                remove_css_class: match model.show_console {
+                                    true => {"flat"},
+                                    false => {"raised"},
+                                },
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(WorkspaceInput::ToggleConsole);
+                                },
+                            },
+                        },
+                        #[wrap(Some)]
+                        set_content = &gtk::ScrolledWindow {
+                            #[watch]
+                            set_visible: model.show_console,
+                            set_height_request: 300,
+                            #[name(console)]
+                            vte4::Terminal {
+                                set_color_background: &RGBA::new(0.0, 0.0, 0.0, 0.0),
+                                feed: b"\x1b[?25l",
                             },
                         },
                     },
                 },
-            },
-            // Handle the signal synchronously here instead of in update_with_view() to prevent the
-            // console from flickering while the drag position is within the "snap" range
-            connect_position_notify[sender, console_bar] => move |paned| {
-                let paned_height = paned.height();
-                let bar_height = console_bar.height();
-                // Prevent toolbar from being hidden on paned initialisation
-                if paned_height <= 0 || bar_height <= 0 {
-                    return;
-                }
-                let paned_position = paned.position();
-                let collapse = (paned_position + bar_height) > (paned_height - SNAP_HEIGHT);
-                if collapse {
-                    paned.set_position(paned.max_position() - bar_height);
-                }
-                sender.input(WorkspaceInput::SetConsoleVisibility(!collapse));
-            },
-            #[wrap(Some)]
-            set_end_child = &adw::ToolbarView {
-                add_css_class: "flat",
-                set_height_request: 30,
-                #[name(console_bar)]
-                add_top_bar = &adw::HeaderBar {
-                    set_show_title: false,
-                    set_show_end_title_buttons: false,
-                    pack_start = &gtk::Button {
-                        set_label: "Console",
-                        #[watch]
-                        add_css_class: match model.show_console {
-                            true => {"raised"},
-                            false => {"flat"},
-                        },
-                        #[watch]
-                        remove_css_class: match model.show_console {
-                            true => {"flat"},
-                            false => {"raised"},
-                        },
-                        connect_clicked[sender] => move |_| {
-                            sender.input(WorkspaceInput::ToggleConsole);
-                        },
-                    },
-                },
-                #[wrap(Some)]
-                set_content = &gtk::ScrolledWindow {
-                    #[watch]
-                    set_visible: model.show_console,
-                    set_height_request: 300,
-                    #[name(console)]
-                    vte4::Terminal {
-                        set_color_background: &RGBA::new(0.0, 0.0, 0.0, 0.0),
-                        feed: b"\x1b[?25l",
-                    },
-                },
-            },
-        },
+            }
+        }
+
     }
 
     fn init(
@@ -185,22 +209,37 @@ impl Component for WorkspaceModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let task_list =
-            TaskListModel::builder()
-                .launch(init.1)
-                .forward(sender.clone().input_sender(), |msg| match msg {
-                    TaskListOutput::TasksCollected(tasks) => WorkspaceInput::TasksCollected(tasks),
-                });
+        let task_lists: Vec<Controller<TaskListModel>> = init
+            .1
+            .iter()
+            .map(|_| {
+                TaskListModel::builder().launch(init.1.clone()).forward(
+                    sender.clone().input_sender(),
+                    |msg| match msg {
+                        TaskListOutput::TasksCollected(tasks) => {
+                            WorkspaceInput::TasksCollected(tasks)
+                        }
+                    },
+                )
+            })
+            .collect();
         let play = Play::new();
         let model = WorkspaceModel {
             play,
             playbook: init.0,
-            task_list,
+            task_lists,
+            tasks_collections_due: 0,
             show_console: false,
             console_position: 500,
         };
-        let task_list_box = model.task_list.widget();
         let widgets = view_output!();
+        widgets
+            .tasks_widget
+            .prepend(&model.task_lists[0].widget().clone());
+        init.1.iter().for_each(|section| {
+            let item = adw::ActionRow::builder().title(&section.label).build();
+            widgets.sidebar_list.append(&item);
+        });
         ComponentParts { model, widgets }
     }
 
@@ -235,12 +274,27 @@ impl Component for WorkspaceModel {
             WorkspaceInput::SetConsoleVisibility(is_visible) => {
                 self.show_console = is_visible;
             }
-            WorkspaceInput::CollectTasks => {
-                self.task_list.emit(TaskListInput::CollectTasks);
+            WorkspaceInput::SetCurrentView(index) => {
+                widgets
+                    .tasks_widget
+                    .remove(&widgets.tasks_widget.first_child().unwrap());
+                widgets
+                    .tasks_widget
+                    .prepend(self.task_lists[index].widget());
             }
-            WorkspaceInput::TasksCollected(tasks) => {
-                self.play.tasks = tasks;
-                sender.input(WorkspaceInput::Run);
+            WorkspaceInput::CollectTasks => {
+                self.play.tasks = Vec::new();
+                self.tasks_collections_due = self.task_lists.len();
+                self.task_lists.iter().for_each(|task_list| {
+                    task_list.emit(TaskListInput::CollectTasks);
+                });
+            }
+            WorkspaceInput::TasksCollected(mut tasks) => {
+                self.play.tasks.append(&mut tasks);
+                self.tasks_collections_due -= 1;
+                if self.tasks_collections_due == 0 {
+                    sender.input(WorkspaceInput::Run);
+                }
             }
             WorkspaceInput::Run => {
                 if !self.show_console {

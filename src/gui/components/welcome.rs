@@ -26,24 +26,28 @@ impl SimpleComponent for WelcomeModel {
 
     view! {
         #[root]
-        adw::StatusPage {
-            set_title: "Load and apply a playbook",
-            set_description: Some("Browse with the file picker to select the playbook"),
-            gtk::Box {
-                set_halign: gtk::Align::Center,
-                gtk::Button {
-                    set_margin_horizontal: 10,
-                    set_label: "Create New...",
-                    set_css_classes: &["suggested-action", "pill"],
-                    connect_clicked[sender] => move |_| {sender.input(WelcomeInput::CreateNew)},
+        adw::ToolbarView {
+            add_top_bar = &adw::HeaderBar,
+            #[wrap(Some)]
+            set_content = &adw::StatusPage {
+                set_title: "Load and apply a playbook",
+                set_description: Some("Browse with the file picker to select the playbook"),
+                gtk::Box {
+                    set_halign: gtk::Align::Center,
+                    gtk::Button {
+                        set_margin_horizontal: 10,
+                        set_label: "Create New...",
+                        set_css_classes: &["suggested-action", "pill"],
+                        connect_clicked[sender] => move |_| {sender.input(WelcomeInput::CreateNew)},
+                    },
+                    gtk::Button {
+                        set_margin_horizontal: 10,
+                        set_label: "Open Files...",
+                        set_css_classes: &["pill"],
+                        connect_clicked[sender] => move |_| {sender.input(WelcomeInput::OpenPicker)},
+                    },
                 },
-                gtk::Button {
-                    set_margin_horizontal: 10,
-                    set_label: "Open Files...",
-                    set_css_classes: &["pill"],
-                    connect_clicked[sender] => move |_| {sender.input(WelcomeInput::OpenPicker)},
-                },
-            }
+            },
         },
     }
 
