@@ -292,9 +292,7 @@ impl Component for WorkspaceModel {
                     };
                     let loaded_playbook_path = loaded_playbook_path.to_string_lossy().to_string();
                     let mut argv = vec!["ansible-playbook", &loaded_playbook_path];
-                    if text.contains("become: true") {
-                        argv.insert(0, "pkexec");
-                    }
+                    ensure_privilages(text, &mut argv);
                     widgets.console.spawn_async(
                         vte4::PtyFlags::DEFAULT,
                         Some(&std::env::var("HOME").unwrap()),
@@ -312,9 +310,7 @@ impl Component for WorkspaceModel {
                     let yaml =
                         "---\n".to_string() + &yaml_serde::to_string(&vec![&self.play]).unwrap();
                     let mut argv = vec!["ansible-playbook", &temp_playbook_path];
-                    if yaml.contains("become: true") {
-                        argv.insert(0, "pkexec");
-                    }
+                    ensure_privilages(&yaml, &mut argv);
                     fs::write(&temp_playbook_path, yaml).unwrap();
                     widgets.console.spawn_async(
                         vte4::PtyFlags::DEFAULT,
@@ -331,5 +327,22 @@ impl Component for WorkspaceModel {
             }
         }
         self.update_view(widgets, sender);
+    }
+}
+
+fn ensure_privilages(yaml: &str, argv: &mut Vec<&str>) {
+    if yaml.contains("become: true") {
+        // Check if polkit is up and running
+        // Fallback to sudo if not
+        let pk_running = std::process::Command::new("systemctl")
+            .args(["is-active", "--quiet", "polkit.service"])
+            .status()
+            .unwrap()
+            .success();
+        if pk_running {
+            argv.insert(0, "pkexec");
+        } else {
+            argv.insert(0, "sudo");
+        }
     }
 }
