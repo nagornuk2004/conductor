@@ -70,4 +70,9 @@ impl Task {
             .unwrap()
             .insert(key, value);
     }
+
+    pub fn set_become_root(&mut self) {
+        self.rest
+            .insert(Value::String("become".to_string()), Value::Bool(true));
+    }
 }

@@ -282,15 +282,19 @@ impl Component for WorkspaceModel {
                 }
                 widgets.console.reset(true, true);
                 widgets.console.feed(b"\x1b[?25l");
-                if let Playbook::Loaded { file, .. } = &self.playbook {
+                if let Playbook::Loaded { file, text } = &self.playbook {
                     let Some(loaded_playbook_path) = file.path() else {
                         panic!("Expected valid path")
                     };
                     let loaded_playbook_path = loaded_playbook_path.to_string_lossy().to_string();
+                    let mut argv = vec!["ansible-playbook", &loaded_playbook_path];
+                    if text.contains("become: true") {
+                        argv.insert(0, "pkexec");
+                    }
                     widgets.console.spawn_async(
                         vte4::PtyFlags::DEFAULT,
                         Some(&std::env::var("HOME").unwrap()),
-                        &["ansible-playbook", &loaded_playbook_path],
+                        &argv,
                         &[],
                         SpawnFlags::DEFAULT,
                         || {},
@@ -303,11 +307,15 @@ impl Component for WorkspaceModel {
                     let temp_playbook_path = format!("/tmp/conductor-{}.yaml", "temp"); // TODO: Timestamp
                     let yaml =
                         "---\n".to_string() + &yaml_serde::to_string(&vec![&self.play]).unwrap();
+                    let mut argv = vec!["ansible-playbook", &temp_playbook_path];
+                    if yaml.contains("become: true") {
+                        argv.insert(0, "pkexec");
+                    }
                     fs::write(&temp_playbook_path, yaml).unwrap();
                     widgets.console.spawn_async(
                         vte4::PtyFlags::DEFAULT,
                         Some(&std::env::var("HOME").unwrap()),
-                        &["ansible-playbook", &temp_playbook_path],
+                        &argv,
                         &[],
                         SpawnFlags::DEFAULT,
                         || {},

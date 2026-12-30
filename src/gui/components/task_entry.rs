@@ -25,6 +25,7 @@ pub enum TaskInput {
     SetName(String),
     SetType(String),
     SetArg(String, String),
+    SetBecomeRoot,
 }
 
 #[derive(Debug)]
@@ -139,6 +140,9 @@ impl FactoryComponent for TaskModel {
                     yaml_serde::Value::String(value),
                 );
             }
+            TaskInput::SetBecomeRoot => {
+                self.task.set_become_root();
+            }
         }
     }
 }
@@ -169,4 +173,7 @@ fn set_default_fields(task_entry: &TaskEntry, sender: FactorySender<TaskModel>) 
                     .to_string(),
             ))
         });
+    if task_entry.needs_root {
+        sender.input(TaskInput::SetBecomeRoot);
+    }
 }
