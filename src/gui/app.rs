@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use gio::File;
 use gtk::{gio, prelude::*};
 use relm4::{
@@ -37,7 +35,7 @@ pub enum AppInput {
 impl SimpleComponent for AppModel {
     type Input = AppInput;
     type Output = ();
-    type Init = Rc<Vec<Section>>;
+    type Init = Vec<Section>;
 
     view! {
         adw::ApplicationWindow {
@@ -69,7 +67,7 @@ impl SimpleComponent for AppModel {
             },
         );
         let workspace = WorkspaceModel::builder()
-            .launch((Playbook::Empty, init.clone()))
+            .launch((Playbook::Empty, init))
             .detach();
         let view = View::Welcome;
         let model = AppModel {

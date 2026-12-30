@@ -18,7 +18,7 @@ use crate::{
 
 pub struct TaskListModel {
     tasks: FactoryVecDeque<TaskModel>,
-    tasks_def: Rc<Vec<Section>>,
+    tasks_def: Rc<Section>,
 }
 
 #[derive(Debug)]
@@ -37,7 +37,7 @@ pub enum TaskListOutput {
 impl SimpleComponent for TaskListModel {
     type Input = TaskListInput;
     type Output = TaskListOutput;
-    type Init = Rc<Vec<Section>>;
+    type Init = Rc<Section>;
 
     view! {
         gtk::Box {

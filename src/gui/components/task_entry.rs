@@ -16,7 +16,7 @@ use crate::engine::{
 #[derive(Clone)]
 pub struct TaskModel {
     pub task: Task,
-    tasks_def: Rc<Vec<Section>>,
+    tasks_def: Rc<Section>,
 }
 
 #[allow(clippy::enum_variant_names)]
@@ -38,7 +38,7 @@ impl FactoryComponent for TaskModel {
     type ParentWidget = gtk::Box;
     type Input = TaskInput;
     type Output = TaskOutput;
-    type Init = Rc<Vec<Section>>;
+    type Init = Rc<Section>;
     type CommandOutput = ();
 
     view! {
@@ -64,7 +64,7 @@ impl FactoryComponent for TaskModel {
             adw::ComboRow {
                 set_title: "Type",
                 set_model: Some(&gtk::StringList::new(
-                    self.tasks_def.first().unwrap().tasks.iter().map(|task| task.label.as_str()).collect::<Vec<_>>().as_slice()
+                    self.tasks_def.tasks.iter().map(|task| task.label.as_str()).collect::<Vec<_>>().as_slice()
                 )),
                 connect_selected_notify[sender] => move |row| {
                     sender.input(TaskInput::SetType(
@@ -83,7 +83,7 @@ impl FactoryComponent for TaskModel {
     fn init_model(init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         let tasks_def = init;
         let name = String::from("");
-        let module = tasks_def.first().unwrap().tasks[0].module.clone();
+        let module = tasks_def.tasks.first().unwrap().module.clone();
         let task = Task::new(name, module);
         Self { task, tasks_def }
     }
@@ -96,7 +96,7 @@ impl FactoryComponent for TaskModel {
         sender: FactorySender<Self>,
     ) -> Self::Widgets {
         let mut widgets = view_output!();
-        let task = self.tasks_def.first().unwrap().tasks.first().unwrap();
+        let task = self.tasks_def.tasks.first().unwrap();
         build_arg_rows(&task.fields, &mut widgets.task_fields, sender.clone());
         set_default_fields(task, sender);
         widgets
@@ -120,8 +120,6 @@ impl FactoryComponent for TaskModel {
                 // TODO: Make lookup more efficient
                 let task_entry = self
                     .tasks_def
-                    .first()
-                    .unwrap()
                     .tasks
                     .iter()
                     .find(|task| task.label == label)

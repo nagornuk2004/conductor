@@ -48,4 +48,41 @@
             ),
         ],
     ),
+    (
+        label: "Package Management",
+        tasks: [
+            (
+                id: "install-package",
+                label: "Install a package",
+                module: "ansible.builtin.dnf",
+                fields: [
+                    (
+                        key: "name",
+                        kind: String,
+                        label: "Package name",
+                        required: true,
+                    ),
+                ],
+                default_fields: ["state"],
+                default_values: ["latest"],
+                needs_root: true,
+            ),
+            (
+                id: "remove-package",
+                label: "Remove a package",
+                module: "ansible.builtin.dnf",
+                fields: [
+                    (
+                        key: "name",
+                        kind: String,
+                        label: "Package name",
+                        required: true,
+                    ),
+                ],
+                default_fields: ["state"],
+                default_values: ["absent"],
+                needs_root: true,
+            ),
+        ],
+    ),
 ]

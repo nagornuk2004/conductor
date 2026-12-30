@@ -56,7 +56,7 @@ pub enum WorkspaceInput {
 impl Component for WorkspaceModel {
     type Input = WorkspaceInput;
     type Output = ();
-    type Init = (Playbook, Rc<Vec<Section>>);
+    type Init = (Playbook, Vec<Section>);
     type CommandOutput = ();
 
     view! {
@@ -178,11 +178,15 @@ impl Component for WorkspaceModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let task_lists: Vec<Controller<TaskListModel>> = init
-            .1
+        let (playbook, sections) = init;
+        let labels: Vec<String> = sections
             .iter()
-            .map(|_| {
-                TaskListModel::builder().launch(init.1.clone()).forward(
+            .map(|section| section.label.clone())
+            .collect();
+        let task_lists: Vec<Controller<TaskListModel>> = sections
+            .into_iter()
+            .map(|section| {
+                TaskListModel::builder().launch(Rc::new(section)).forward(
                     sender.clone().input_sender(),
                     |msg| match msg {
                         TaskListOutput::TasksCollected(tasks) => {
@@ -195,7 +199,7 @@ impl Component for WorkspaceModel {
         let play = Play::new();
         let model = WorkspaceModel {
             play,
-            playbook: init.0,
+            playbook,
             task_lists,
             tasks_collections_due: 0,
             show_console: false,
@@ -205,8 +209,8 @@ impl Component for WorkspaceModel {
         widgets
             .tasks_widget
             .prepend(&model.task_lists[0].widget().clone());
-        init.1.iter().for_each(|section| {
-            let item = adw::ActionRow::builder().title(&section.label).build();
+        labels.into_iter().for_each(|label| {
+            let item = adw::ActionRow::builder().title(label).build();
             widgets.sidebar_list.append(&item);
         });
         ComponentParts { model, widgets }
